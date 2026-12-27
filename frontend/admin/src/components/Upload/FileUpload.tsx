@@ -1,7 +1,6 @@
 import React, { useContext, useEffect, useState } from 'react'
 import { Theme } from '@mui/material/styles'
-import makeStyles from '@mui/styles/makeStyles'
-import createStyles from '@mui/styles/createStyles'
+import { makeStyles } from 'tss-react/mui'
 import Divider from '@mui/material/Divider'
 import InputBase from '@mui/material/InputBase'
 import Paper from '@mui/material/Paper'
@@ -12,33 +11,31 @@ import { IFile } from '@service'
 import { FileContext, UploadProps } from '.'
 import { useTranslation } from 'react-i18next'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      padding: theme.spacing(1),
-      display: 'flex',
-      alignItems: 'center',
-    },
-    input: {
-      marginLeft: theme.spacing(1),
-      flex: 1,
-    },
-    iconButton: {
-      padding: 10,
-    },
-    divider: {
-      height: 28,
-      margin: 4,
-    },
-    fileInput: {
-      display: 'none',
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    padding: theme.spacing(1),
+    display: 'flex',
+    alignItems: 'center',
+  },
+  input: {
+    marginLeft: theme.spacing(1),
+    flex: 1,
+  },
+  iconButton: {
+    padding: 10,
+  },
+  divider: {
+    height: 28,
+    margin: 4,
+  },
+  fileInput: {
+    display: 'none',
+  },
+}))
 
 const FileUpload = (props: UploadProps) => {
   const { accept, multi } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
 
   const { t } = useTranslation()
 

@@ -5,9 +5,7 @@ import {
   treeChecked,
   treeTargetChecked,
 } from '@components/DraggableTreeMenu/TreeUtils'
-import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
 import ArrowRightIcon from '@mui/icons-material/ArrowRight'
 import {
@@ -23,13 +21,11 @@ import React, {
 } from 'react'
 import CustomTreeItem from './CustomTreeItem'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-    },
-  }),
-)
+const useStyles = makeStyles()({
+  root: {
+    flexGrow: 1,
+  },
+})
 
 export type CustomTreeViewType = {
   getTreeData: () => any[]
@@ -68,7 +64,7 @@ const renderTree = (
 const CustomTreeView = forwardRef<CustomTreeViewType, CustomTreeViewProps>(
   (props, ref) => {
     const { data, isChecked = false, isAllExpanded, treeViewProps } = props
-    const classes = useStyles()
+    const { classes } = useStyles()
 
     const [expanded, setExpanded] = useState<string[]>([])
     const [tree, setTree] = useState(data)
@@ -88,11 +84,11 @@ const CustomTreeView = forwardRef<CustomTreeViewType, CustomTreeViewProps>(
       }
     }, [isAllExpanded])
 
-    const handleNodeToggle = (
+    const handleExpandedItemsChange = (
       event: React.SyntheticEvent | null,
-      nodeIds: string[],
+      itemIds: string[],
     ) => {
-      setExpanded(nodeIds)
+      setExpanded(itemIds)
     }
 
     const handleChecked = (node: any, checked: boolean) => {
@@ -179,9 +175,15 @@ const CustomTreeView = forwardRef<CustomTreeViewType, CustomTreeViewProps>(
     return (
       <SimpleTreeView
         className={classes.root}
-        slots={{ collapseIcon: ArrowDropDownIcon, expandIcon: ArrowRightIcon }}
+        slots={{
+          collapseIcon: ArrowDropDownIcon,
+          expandIcon: ArrowRightIcon,
+          endIcon: () => <div style={{ width: 24 }} />,
+        }}
         expandedItems={expanded}
-        onExpandedItemsChange={handleNodeToggle}
+        onExpandedItemsChange={handleExpandedItemsChange}
+        // 라벨 클릭은 체크 처리에 사용하므로 펼침/접힘은 아이콘 클릭으로만 동작
+        expansionTrigger="iconContainer"
         {...treeViewProps}
       >
         {tree && tree.map(item => renderTree(item, isChecked, handleChecked))}

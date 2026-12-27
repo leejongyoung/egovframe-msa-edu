@@ -7,7 +7,7 @@ import { currentMenuStateAtom, ISideMenu, menuStateAtom } from '@stores'
 import { translateToLang } from '@utils'
 import React, { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useRecoilValue } from 'recoil'
+import { useAtomValue } from 'jotai'
 
 const renderSitemap = (
   item: ISideMenu,
@@ -41,8 +41,8 @@ const renderSitemap = (
 }
 
 const Sitemap = () => {
-  const menus = useRecoilValue(menuStateAtom)
-  const currentMenu = useRecoilValue(currentMenuStateAtom)
+  const menus = useAtomValue(menuStateAtom)
+  const currentMenu = useAtomValue(currentMenuStateAtom)
   const { i18n } = useTranslation()
 
   const [collapseItem, setCollapseItem] = useState<ValueType>(
@@ -108,7 +108,8 @@ const Sitemap = () => {
                             onClick={e =>
                               handleChevronClick(e, item, isActive(item.id))
                             }
-                            size="large">
+                            size="large"
+                          >
                             {isActive(item.id) ? (
                               <KeyboardArrowUpIcon />
                             ) : (
@@ -126,12 +127,12 @@ const Sitemap = () => {
                       </Hidden>
                     </li>
                   </ul>
-                );
+                )
               })}
         </div>
       </nav>
     </>
-  );
+  )
 }
 
 export default Sitemap

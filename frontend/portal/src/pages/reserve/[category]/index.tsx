@@ -5,18 +5,21 @@ import { DEFUALT_GRID_PAGE_SIZE, GRID_ROWS_PER_PAGE_OPTION } from '@constants'
 import usePage from '@hooks/usePage'
 import useSearchTypes from '@hooks/useSearchTypes'
 import Typography from '@mui/material/Typography'
-import { GridCellParams,
-GridColDef,
-GridRenderCellParams,
-MuiEvent, } from '@mui/x-data-grid'
+import {
+  GridRenderCellParams,
+  GridCellParams,
+  GridColDef,
+  MuiEvent,
+} from '@mui/x-data-grid'
 import { ICode, ILocation, Page, reserveService } from '@service'
 import { conditionAtom, conditionValue } from '@stores'
 import { rownum } from '@utils'
 import { GetServerSideProps } from 'next'
-import { TFunction, useTranslation } from 'next-i18next/pages'
+import { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
 import { useRouter } from 'next/router'
 import React, { createRef, useMemo, useState } from 'react'
-import { useRecoilValue } from 'recoil'
+import { useAtomValue } from 'jotai'
 
 type ColumnsType = (data: Page, t?: TFunction) => GridColDef[]
 
@@ -28,7 +31,12 @@ const getColumns: ColumnsType = (data, t) => {
       headerAlign: 'center',
       align: 'center',
       sortable: false,
-      valueGetter: (_value, row, _column, apiRef) => rownum(data, apiRef.current.getRowIndexRelativeToVisibleRows(apiRef.current.getRowId(row)), 'desc'),
+      renderCell: (params: GridRenderCellParams) =>
+        rownum(
+          data,
+          params.api.getRowIndexRelativeToVisibleRows(params.id),
+          'desc',
+        ),
     },
     {
       field: 'locationName',
@@ -72,7 +80,7 @@ const getColumns: ColumnsType = (data, t) => {
         </>
       ),
     },
-  ];
+  ]
 }
 
 const getXsColumns: ColumnsType = (data, t) => {
@@ -89,7 +97,7 @@ const getXsColumns: ColumnsType = (data, t) => {
   function renderCell(params: GridCellParams) {
     return (
       <div>
-        <div className="title">{String(params.value ?? '')}</div>
+        <div className="title">{params.value as React.ReactNode}</div>
         <div className="sub">
           <p>{params.row.locationName}</p>
           <p>{params.row.categoryName}</p>
@@ -123,7 +131,7 @@ const Reserve = ({ locations, categories }: ReserveProps) => {
   const { t } = useTranslation()
 
   // 조회조건 상태관리
-  const keywordState = useRecoilValue(conditionAtom(conditionKey))
+  const keywordState = useAtomValue(conditionAtom(conditionKey))
   const pageSizeRef = createRef<SelectType>()
 
   const locationRef = createRef<SelectType>()
@@ -159,8 +167,8 @@ const Reserve = ({ locations, categories }: ReserveProps) => {
       router.query?.category !== 'all'
         ? String(router.query?.category)
         : keywordState?.categoryId !== 'all'
-        ? keywordState?.categoryId
-        : null,
+          ? keywordState?.categoryId
+          : null,
   })
 
   const handleSearch = () => {
@@ -261,16 +269,15 @@ const Reserve = ({ locations, categories }: ReserveProps) => {
         rows={data?.content}
         xsColumns={xsColumns}
         getRowId={r => r.reserveItemId}
+        pageSize={pageSize}
         rowCount={data?.totalElements}
+        page={page}
+        onPageChange={handlePageChange}
         paginationMode="server"
         onCellClick={handleCellClick}
-        paginationModel={{
-          page: page,
-          pageSize: pageSize
-        }}
-        onPaginationModelChange={model => handlePageChange(model.page)} />
+      />
     </div>
-  );
+  )
 }
 
 export const getServerSideProps: GetServerSideProps = async context => {

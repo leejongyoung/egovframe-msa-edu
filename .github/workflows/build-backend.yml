@@ -4,12 +4,14 @@ on:
   push:
     branches:
       - main
+      - "5.1.x"
     paths:
       - 'backend/**'
       - '.github/workflows/build-backend.yml'
   pull_request:
     branches:
       - main
+      - "5.1.x"
     paths:
       - 'backend/**'
       - '.github/workflows/build-backend.yml'
@@ -28,7 +30,6 @@ jobs:
           - board-service
           - config
           - discovery
-          - egovframe-cloud-module-common
           - portal-service
           - reserve-check-service
           - reserve-item-service

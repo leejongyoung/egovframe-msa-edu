@@ -1,8 +1,7 @@
 import React, { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Theme } from '@mui/material/styles';
-import createStyles from '@mui/styles/createStyles';
-import makeStyles from '@mui/styles/makeStyles';
+import { Theme } from '@mui/material/styles'
+import { makeStyles } from 'tss-react/mui'
 import Button, { ButtonProps } from '@mui/material/Button'
 import Dialog, { DialogProps } from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
@@ -16,16 +15,14 @@ import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined
 import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined'
 import { Typography } from '@mui/material'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    icon: {
-      position: 'relative',
-      top: '0.11em',
-      width: theme.typography.h5.fontSize,
-      height: theme.typography.h5.fontSize,
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  icon: {
+    position: 'relative',
+    top: '0.11em',
+    width: theme.typography.h5.fontSize,
+    height: theme.typography.h5.fontSize,
+  },
+}))
 
 export interface CustomConfirmPrpps extends DialogProps {
   title?: string
@@ -50,7 +47,7 @@ const CustomConfirm = (props: CustomConfirmPrpps) => {
     ...rest
   } = props
 
-  const classes = useStyles()
+  const { classes } = useStyles()
 
   const { t } = useTranslation()
 
@@ -117,7 +114,7 @@ const CustomConfirm = (props: CustomConfirmPrpps) => {
         </Button>
       </DialogActions>
     </Dialog>
-  );
+  )
 }
 
 export default CustomConfirm

@@ -7,11 +7,14 @@ import useSearchTypes from '@hooks/useSearchType'
 import { convertStringToDateFormat } from '@libs/date'
 import Link from '@mui/material/Link'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Switch from '@mui/material/Switch'
 import Typography from '@mui/material/Typography'
-import { GridRenderCellParams, GridColDef } from '@mui/x-data-grid'
+import {
+  GridRenderCellParams,
+  GridCellParams,
+  GridColDef,
+} from '@mui/x-data-grid'
 import { attachmentService, fileService } from '@service'
 import { conditionAtom, errorStateSelector } from '@stores'
 import { formatBytes, Page, rownum } from '@utils'
@@ -19,19 +22,17 @@ import { AxiosError } from 'axios'
 import { TFunction } from 'i18next'
 import React, { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useRecoilValue, useSetRecoilState } from 'recoil'
+import { useAtomValue, useSetAtom } from 'jotai'
 
 // material-ui style
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      '& .MuiOutlinedInput-input': {
-        padding: theme.spacing(1),
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    '& .MuiOutlinedInput-input': {
+      padding: theme.spacing(1),
     },
-  }),
-)
+  },
+}))
 
 type ColumnType = (
   data: Page,
@@ -60,10 +61,10 @@ const getColumns: ColumnType = (
       headerAlign: 'center',
       align: 'center',
       sortable: false,
-      valueGetter: (value, row, column, apiRef) => {
+      renderCell: (params: GridRenderCellParams) => {
         return rownum(
           data,
-          data?.content.findIndex(v => v.id === row.id),
+          data?.content.findIndex((v: any) => v.id === params.id),
           'desc',
         )
       },
@@ -91,18 +92,18 @@ const getColumns: ColumnType = (
       align: 'left',
       width: 150,
       sortable: false,
-      renderCell: (params: GridRenderCellParams) => (
+      renderCell: (params: GridCellParams) => (
         <Typography>
           <Link
             href={`${fileService.downloadUrl}/${params.row.id}`}
-            download={params.value}
+            download={String(params.value)}
             variant="body2"
             onClick={event => {
               event.preventDefault()
               attachmentService.download(params.row.id)
             }}
           >
-            {params.value}
+            {String(params.value)}
           </Link>
         </Typography>
       ),
@@ -114,7 +115,7 @@ const getColumns: ColumnType = (
       align: 'right',
       width: 100,
       sortable: false,
-      valueFormatter: (value, row, column, apiRef) => {
+      valueFormatter: (value: any) => {
         return formatBytes(value as number)
       },
     },
@@ -133,7 +134,7 @@ const getColumns: ColumnType = (
       align: 'center',
       width: 120,
       sortable: false,
-      valueFormatter: (value, row, column, apiRef) => {
+      valueFormatter: (value: any) => {
         return convertStringToDateFormat(value as string, 'yyyy-MM-dd HH:mm')
       },
     },
@@ -144,7 +145,7 @@ const getColumns: ColumnType = (
       align: 'center',
       width: 120,
       sortable: false,
-      renderCell: (params: GridRenderCellParams) => (
+      renderCell: (params: GridCellParams) => (
         <Switch
           checked={Boolean(params.value)}
           onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
@@ -160,7 +161,7 @@ const getColumns: ColumnType = (
       align: 'center',
       width: 200,
       sortable: false,
-      renderCell: (params: GridRenderCellParams) => (
+      renderCell: (params: GridCellParams) => (
         <GridButtons
           id={params.value as string}
           handleDelete={(id: string) => handleDelete(id)}
@@ -173,13 +174,13 @@ const getColumns: ColumnType = (
 const conditionKey = 'attachment'
 
 const Attachment = () => {
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { t } = useTranslation()
 
   //조회조건 상태관리
-  const keywordState = useRecoilValue(conditionAtom(conditionKey))
+  const keywordState = useAtomValue(conditionAtom(conditionKey))
   // 에러 상태관리
-  const setErrorState = useSetRecoilState(errorStateSelector)
+  const setErrorState = useSetAtom(errorStateSelector)
   // pagination 상태관리
   const { page, setPageValue } = usePage(conditionKey)
   //조회조건 select items
@@ -261,11 +262,9 @@ const Attachment = () => {
         columns={columns}
         rowCount={data?.totalElements}
         paginationMode="server"
-        paginationModel={{
-          page: page,
-          pageSize: GRID_PAGE_SIZE,
-        }}
-        onPaginationModelChange={model => handlePageChange(model.page)}
+        pageSize={GRID_PAGE_SIZE}
+        page={page}
+        onPageChange={handlePageChange}
       />
     </div>
   )

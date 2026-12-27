@@ -9,11 +9,14 @@ import Box from '@mui/material/Box'
 import MenuItem from '@mui/material/MenuItem'
 // material-ui deps
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
-import { GridRenderCellParams, GridColDef } from '@mui/x-data-grid'
+import {
+  GridRenderCellParams,
+  GridCellParams,
+  GridColDef,
+} from '@mui/x-data-grid'
 //api
 import { codeService, ICode } from '@service'
 import { conditionAtom, conditionValue, errorStateSelector } from '@stores'
@@ -25,26 +28,24 @@ import { useRouter } from 'next/router'
 import React, { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 // 상태관리 recoil
-import { useRecoilState, useSetRecoilState } from 'recoil'
+import { useAtom, useSetAtom } from 'jotai'
 
 // material-ui style
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      '& .MuiOutlinedInput-input': {
-        padding: theme.spacing(1),
-      },
-    },
-    search: {
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    '& .MuiOutlinedInput-input': {
       padding: theme.spacing(1),
-      textAlign: 'center',
-      width: '20vw',
-      minWidth: 80,
-      maxWidth: 200,
     },
-  }),
-)
+  },
+  search: {
+    padding: theme.spacing(1),
+    textAlign: 'center',
+    width: '20vw',
+    minWidth: 80,
+    maxWidth: 200,
+  },
+}))
 
 //그리드 컬럼 정의
 type ColumnsType = (
@@ -69,10 +70,10 @@ const getColumns: ColumnsType = (
       headerAlign: 'center',
       align: 'center',
       sortable: false,
-      valueGetter: (value, row, column, apiRef) =>
+      renderCell: (params: GridRenderCellParams) =>
         rownum(
           data,
-          apiRef.current.getRowIndexRelativeToVisibleRows(row.id),
+          params.api.getRowIndexRelativeToVisibleRows(params.id),
           'desc',
         ),
     },
@@ -104,7 +105,7 @@ const getColumns: ColumnsType = (
       align: 'center',
       width: 120,
       sortable: false,
-      renderCell: (params: GridRenderCellParams) => (
+      renderCell: (params: GridCellParams) => (
         <Switch
           checked={Boolean(params.value)}
           onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
@@ -120,7 +121,7 @@ const getColumns: ColumnsType = (
       align: 'center',
       width: 200,
       sortable: false,
-      renderCell: (params: GridRenderCellParams) => (
+      renderCell: (params: GridCellParams) => (
         <GridButtons
           id={params.row.codeId as string}
           handleUpdate={updateCode}
@@ -140,7 +141,7 @@ const conditionKey = 'code-detail'
 // 실제 render되는 컴포넌트
 const CodeDetail: NextPage<IParentCodeProps> = ({ parentCodes }) => {
   // props 및 전역변수
-  const classes = useStyles()
+  const { classes } = useStyles()
   const route = useRouter()
   const { t } = useTranslation()
 
@@ -160,10 +161,8 @@ const CodeDetail: NextPage<IParentCodeProps> = ({ parentCodes }) => {
    * 상태관리 필요한 훅
    */
   //조회조건 상태관리
-  const [keywordState, setKeywordState] = useRecoilState(
-    conditionAtom(conditionKey),
-  )
-  const setErrorState = useSetRecoilState(errorStateSelector)
+  const [keywordState, setKeywordState] = useAtom(conditionAtom(conditionKey))
+  const setErrorState = useSetAtom(errorStateSelector)
 
   // 공통코드 관리 기능에서 넘어오는 경우 parameter
   const queryParentCodeId = route.query.parentCodeId as string
@@ -289,12 +288,10 @@ const CodeDetail: NextPage<IParentCodeProps> = ({ parentCodes }) => {
         columns={columns}
         rowCount={data?.totalElements}
         paginationMode="server"
+        pageSize={GRID_PAGE_SIZE}
+        page={page}
+        onPageChange={handlePageChange}
         getRowId={r => r.codeId}
-        paginationModel={{
-          page: page,
-          pageSize: GRID_PAGE_SIZE,
-        }}
-        onPaginationModelChange={model => handlePageChange(model.page)}
       />
     </div>
   )

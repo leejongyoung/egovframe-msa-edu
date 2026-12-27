@@ -1,9 +1,11 @@
 import Box from '@mui/material/Box'
 import React from 'react'
 
-type Props = React.PropsWithChildren
+type Props = {}
 
-const LoginLayout: React.FC<Props> = ({ children }) => {
+const LoginLayout: React.FC<React.PropsWithChildren<Props>> = ({
+  children,
+}) => {
   return <Box>{children}</Box>
 }
 

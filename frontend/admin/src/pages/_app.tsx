@@ -1,32 +1,24 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { NextPageContext } from 'next'
 import Head from 'next/head'
 import { AppContext, AppProps } from 'next/app'
-import { ThemeProvider, StyledEngineProvider } from '@mui/material/styles'
-import { ThemeProvider as LegacyThemeProvider } from '@mui/styles'
+import { AppCacheProvider } from '@mui/material-nextjs/v16-pagesRouter'
+import { Theme, ThemeProvider } from '@mui/material/styles'
 import CssBaseline from '@mui/material/CssBaseline'
-import { Theme } from '@mui/material/styles'
-import { RecoilRoot } from 'recoil'
+import { Provider } from 'jotai'
 import { SnackbarProvider } from 'notistack'
 
 import theme from '@styles/theme'
-import darkTheme from '@styles/darkTheme'
 import App from '@components/App/App'
 import axios from 'axios'
 import '@libs/i18n'
-import { appWithTranslation, useTranslation } from 'next-i18next/pages'
+import { useTranslation } from 'react-i18next'
 import { useLocalStorage } from '@hooks/useLocalStorage'
 import { SITE_ID } from '@constants/env'
 import { BASE_URL, CUSTOM_HEADER_SITE_ID_KEY } from '@constants'
 import { CookiesProvider } from 'react-cookie'
 
 import 'react-datepicker/dist/react-datepicker.css'
-import 'ckeditor5/ckeditor5.css'
-
-declare module '@mui/styles/defaultTheme' {
-  // eslint-disable-next-line @typescript-eslint/no-empty-interface
-  interface DefaultTheme extends Theme {}
-}
 
 export type PageProps = {
   pathname?: string
@@ -46,7 +38,7 @@ const MyApp = (props: AppProps) => {
    * locales
    */
   const { i18n } = useTranslation()
-  const [storedValue, setValue] = useLocalStorage('locale', i18n.language)
+  const [storedValue] = useLocalStorage('locale', i18n.language)
   useEffect(() => {
     if (storedValue !== i18n.language) {
       i18n.changeLanguage(storedValue)
@@ -57,54 +49,45 @@ const MyApp = (props: AppProps) => {
    * @TODO
    * 테마 선택시 사용 (언제??)
    */
-  const [selectTheme, setSelectTheme] = useState<Theme>(theme)
-
-  useEffect(() => {
-    // Remove the server-side injected CSS.
-    const jssStyles = document.querySelector('#jss-server-side')
-    if (jssStyles) {
-      jssStyles.parentElement!.removeChild(jssStyles)
-    }
-  }, [])
+  const [selectTheme] = useState<Theme>(theme)
 
   return (
-    <RecoilRoot>
-      <StyledEngineProvider injectFirst>
+    // MUI(Emotion) 스타일 캐시 - SSR 시 _document 의 DocumentHeadTags 와 함께 동작
+    <AppCacheProvider {...props}>
+      <Provider>
         <ThemeProvider theme={selectTheme}>
-          <LegacyThemeProvider theme={selectTheme}>
-            <Head>
-              <link rel="icon" type="image/x-icon" href="/favicon.ico"></link>
-              <meta
-                name="viewport"
-                content="minimum-scale=1, initial-scale=1, width=device-width"
-              />
-              <link
-                rel="stylesheet"
-                href="https://fonts.googleapis.com/icon?family=Material+Icons"
-              />
-            </Head>
-            {/* CssBaseline kickstart an elegant, consistent, and simple baseline to build upon. */}
-            <CssBaseline />
+          <Head>
+            <link rel="icon" type="image/x-icon" href="/favicon.ico"></link>
+            <meta
+              name="viewport"
+              content="minimum-scale=1, initial-scale=1, width=device-width"
+            />
+            <link
+              rel="stylesheet"
+              href="https://fonts.googleapis.com/icon?family=Material+Icons"
+            />
+          </Head>
+          {/* CssBaseline kickstart an elegant, consistent, and simple baseline to build upon. */}
+          <CssBaseline />
 
-            <SnackbarProvider
-              maxSnack={3}
-              iconVariant={{
-                success: '✅ ',
-                error: '✖ ',
-                warning: '⚠ ',
-                info: 'ℹ️ ',
-              }}
-              autoHideDuration={2000}
-              preventDuplicate={true}
-            >
-              <CookiesProvider>
-                <App component={Component} {...pageProps} />
-              </CookiesProvider>
-            </SnackbarProvider>
-          </LegacyThemeProvider>
+          <SnackbarProvider
+            maxSnack={3}
+            iconVariant={{
+              success: '✅ ',
+              error: '✖ ',
+              warning: '⚠ ',
+              info: 'ℹ️ ',
+            }}
+            autoHideDuration={2000}
+            preventDuplicate={true}
+          >
+            <CookiesProvider>
+              <App component={Component} {...pageProps} />
+            </CookiesProvider>
+          </SnackbarProvider>
         </ThemeProvider>
-      </StyledEngineProvider>
-    </RecoilRoot>
+      </Provider>
+    </AppCacheProvider>
   )
 }
 
@@ -122,10 +105,10 @@ MyApp.getInitialProps = async (context: AppContext) => {
     }
   }
 
-  global.__localeId__ = locale
+  globalThis.__localeId__ = locale
   pageProps.pathname = ctx.pathname
 
   return { pageProps }
 }
 
-export default appWithTranslation(MyApp)
+export default MyApp

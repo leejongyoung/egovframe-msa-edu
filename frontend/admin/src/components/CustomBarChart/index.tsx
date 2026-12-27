@@ -1,45 +1,40 @@
 import React from 'react'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import {
   Bar,
   BarChart as ReBarChart,
   CartesianGrid,
   ResponsiveContainer,
   Tooltip,
+  TooltipContentProps,
   XAxis,
   YAxis,
 } from 'recharts'
-import type { TooltipContentProps } from 'recharts'
 import Paper from '@mui/material/Paper'
 import Typography from '@mui/material/Typography'
 
 const MAB_BAR_THICKNESS = 50
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    paper: {
-      marginTop: theme.spacing(1),
-      marginBottom: theme.spacing(1),
-      padding: theme.spacing(2),
-      width: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-    },
-    title: {
-      marginBottom: theme.spacing(1),
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  paper: {
+    marginTop: theme.spacing(1),
+    marginBottom: theme.spacing(1),
+    padding: theme.spacing(2),
+    width: '100%',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+  },
+  title: {
+    marginBottom: theme.spacing(1),
+  },
+}))
 
 interface BarChartProps {
   data: any
   id: string
-  tooltipContent?: (
-    props: TooltipContentProps<number | string, number | string>,
-  ) => React.ReactNode
+  tooltipContent?: (props: TooltipContentProps<any, any>) => React.ReactNode
   title?: string
   handleCellClick?: (data, index) => void
   customxAxisTick?: (value: any, index: number) => string
@@ -53,7 +48,7 @@ const CustomBarChart = ({
   handleCellClick,
   customxAxisTick,
 }: BarChartProps) => {
-  const classes = useStyles()
+  const { classes } = useStyles()
 
   return (
     <Paper variant="outlined" className={classes.paper}>

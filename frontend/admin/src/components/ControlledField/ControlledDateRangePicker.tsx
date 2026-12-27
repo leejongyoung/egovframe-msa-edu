@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import DatePicker, { DatePickerProps } from 'react-datepicker'
+import DatePicker from 'react-datepicker'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import TextField from '@mui/material/TextField'
 import { Box } from '@mui/material'
 import { Controller, ControllerProps } from 'react-hook-form'
@@ -11,35 +10,29 @@ import ValidationAlert from '@components/EditForm/ValidationAlert'
 import { convertStringToDate, defaultlocales } from '@libs/date'
 import { ControlledFieldProps } from '.'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      display: 'flex',
-      '& .react-datepicker-wrapper': {
-        width: 'fit-content',
-      },
-      '& .react-datepicker-popper': {
-        zIndex: 3,
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    display: 'flex',
+    '& .react-datepicker-wrapper': {
+      width: 'fit-content',
     },
-    to: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      margin: theme.spacing(2),
+    '& .react-datepicker-popper': {
+      zIndex: 3,
     },
-  }),
-)
+  },
+  to: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    margin: theme.spacing(2),
+  },
+}))
 
-type WithoutOnChange<T> = T extends unknown ? Omit<T, 'onChange'> : never
-type CustomDataPickerProps = WithoutOnChange<
-  Extract<
-    DatePickerProps,
-    {
-      selectsRange?: false
-      selectsMultiple?: false
-    }
-  >
-> & {
+/**
+ * react-datepicker 에 그대로 전달되는 속성(dateFormat, minDate 등)과 필드 정보
+ * (react-datepicker 9 의 DatePickerProps 는 union 타입이라 확장 대신 index signature 사용)
+ */
+interface CustomDataPickerProps {
+  [key: string]: any
   name: any
   label: string
   contollerProps?: Omit<
@@ -64,7 +57,7 @@ const ControlledDateRangePicker = (props: ControlledDateRangePickerProps) => {
     required = false,
     format = 'yyyy-MM-dd',
   } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { i18n } = useTranslation()
   const [startDate, setStartDate] = useState<Date | null>(null)
   const [endDate, setEndDate] = useState<Date | null>(null)
@@ -113,8 +106,6 @@ const ControlledDateRangePicker = (props: ControlledDateRangePickerProps) => {
               dateFormat={format}
               locale={defaultlocales[i18n.language]}
               {...startProps}
-              selectsRange={false}
-              selectsMultiple={false}
             />
           )}
           {...startProps.contollerProps}
@@ -153,8 +144,6 @@ const ControlledDateRangePicker = (props: ControlledDateRangePickerProps) => {
               dateFormat={format}
               locale={defaultlocales[i18n.language]}
               {...endProps}
-              selectsRange={false}
-              selectsMultiple={false}
             />
           )}
           {...endProps.contollerProps}

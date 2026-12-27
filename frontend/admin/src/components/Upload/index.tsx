@@ -1,7 +1,6 @@
 import CustomAlert from '@components/CustomAlert'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import {
   AttachmentSavePayload,
   fileService,
@@ -10,7 +9,7 @@ import {
   UploadInfoReqeust,
 } from '@service'
 import { format, formatBytes } from '@utils'
-import { useTranslation } from 'next-i18next/pages'
+import { useTranslation } from 'react-i18next'
 import React, {
   createContext,
   forwardRef,
@@ -20,14 +19,12 @@ import React, {
 import FileList from './FileList'
 import FileUpload from './FileUpload'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      listStyle: 'none',
-      position: 'unset',
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    listStyle: 'none',
+    position: 'unset',
+  },
+}))
 
 export type UploadType = {
   isModified: (list?: IAttachmentResponse[]) => Promise<boolean>
@@ -60,7 +57,7 @@ const Upload = forwardRef<UploadType, UploadProps>((props, ref) => {
   const { attachmentCode, attachData, uploadLimitCount, uploadLimitSize } =
     props
 
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { t } = useTranslation()
 
   // alert

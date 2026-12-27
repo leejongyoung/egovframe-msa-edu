@@ -4,7 +4,7 @@ import {
   TreeDestinationPosition,
   TreeItem,
   TreeSourcePosition,
-} from './TreeUtils'
+} from './TreeModel'
 import { IMenuTree } from '@service'
 import { produce } from 'immer'
 
@@ -36,12 +36,8 @@ export class TreeJson {
       return this.treeJson
     }
 
-    if (this.source.parentId === '0' || this.destination.parentId === '0') {
-      this.updateTopLevel()
-    }
-    if (this.source.parentId !== '0') this.update(this.source.parentId)
-    if (this.destination.parentId !== '0')
-      this.update(this.destination.parentId)
+    this.update(this.source.parentId)
+    this.update(this.destination.parentId)
 
     return this.treeJson
   }

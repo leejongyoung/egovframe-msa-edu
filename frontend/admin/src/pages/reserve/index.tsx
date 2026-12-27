@@ -8,40 +8,41 @@ import Box from '@mui/material/Box'
 import Link from '@mui/material/Link'
 import MenuItem from '@mui/material/MenuItem'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { GridRenderCellParams, GridColDef } from '@mui/x-data-grid'
+import {
+  GridRenderCellParams,
+  GridCellParams,
+  GridColDef,
+} from '@mui/x-data-grid'
 import { ICode, ILocation, locationService, reserveItemService } from '@service'
 import { conditionAtom, conditionValue, errorStateSelector } from '@stores'
 import { Page, rownum } from '@utils'
 import { GetServerSideProps } from 'next'
 import { useRouter } from 'next/router'
 import React, { useCallback, useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { TFunction } from 'i18next'
-import { useRecoilValue, useSetRecoilState } from 'recoil'
+import { useTranslation } from 'react-i18next'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { reserveService } from 'src/service/Reserve'
 
 // material-ui style
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      '& .MuiOutlinedInput-input': {
-        padding: theme.spacing(1),
-      },
-    },
-    search: {
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    '& .MuiOutlinedInput-input': {
       padding: theme.spacing(1),
-      textAlign: 'center',
-      width: '10vw',
-      maxWidth: 100,
-      minWidth: 80,
     },
-  }),
-)
+  },
+  search: {
+    padding: theme.spacing(1),
+    textAlign: 'center',
+    width: '10vw',
+    maxWidth: 100,
+    minWidth: 80,
+  },
+}))
 const conditionKey = 'reserve'
 
 type ColumnType = (
@@ -63,10 +64,10 @@ const getColumns: ColumnType = (props, data, handleUpdate, toggleIsUse, t) => {
       align: 'center',
       width: 80,
       sortable: false,
-      valueGetter: (value, row, column, apiRef) =>
+      renderCell: (params: GridRenderCellParams) =>
         rownum(
           data,
-          apiRef.current.getRowIndexRelativeToVisibleRows(row.id),
+          params.api.getRowIndexRelativeToVisibleRows(params.id),
           'asc',
         ),
     },
@@ -77,7 +78,7 @@ const getColumns: ColumnType = (props, data, handleUpdate, toggleIsUse, t) => {
       align: 'center',
       flex: 1,
       sortable: false,
-      renderCell: (params: GridRenderCellParams) => (
+      renderCell: (params: GridCellParams) => (
         <>
           {
             locations.find(item => item.locationId === params.value)
@@ -93,7 +94,7 @@ const getColumns: ColumnType = (props, data, handleUpdate, toggleIsUse, t) => {
       align: 'center',
       flex: 1,
       sortable: false,
-      renderCell: (params: GridRenderCellParams) => (
+      renderCell: (params: GridCellParams) => (
         <>{categories.find(item => item.codeId === params.value).codeName}</>
       ),
     },
@@ -104,10 +105,10 @@ const getColumns: ColumnType = (props, data, handleUpdate, toggleIsUse, t) => {
       align: 'left',
       flex: 1,
       sortable: false,
-      renderCell: (params: GridRenderCellParams) => (
+      renderCell: (params: GridCellParams) => (
         <Typography>
           <Link href={`/reserve/${params.row.reserveId}`} variant="body2">
-            {params.value}
+            {String(params.value)}
           </Link>
         </Typography>
       ),
@@ -134,7 +135,7 @@ const getColumns: ColumnType = (props, data, handleUpdate, toggleIsUse, t) => {
       headerAlign: 'center',
       align: 'center',
       sortable: false,
-      renderCell: (params: GridRenderCellParams) => (
+      renderCell: (params: GridCellParams) => (
         <>{status.find(item => item.codeId === params.value).codeName}</>
       ),
     },
@@ -145,7 +146,7 @@ const getColumns: ColumnType = (props, data, handleUpdate, toggleIsUse, t) => {
       align: 'center',
       sortable: false,
       flex: 1,
-      valueFormatter: (value, row, column, apiRef) =>
+      valueFormatter: (value: any) =>
         convertStringToDateFormat(value as string, 'yyyy-MM-dd HH:mm:ss'),
     },
   ]
@@ -159,19 +160,19 @@ interface ReserveListProps {
 
 const Reserve = (props: ReserveListProps) => {
   const { locations, categories } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { t } = useTranslation()
   const router = useRouter()
 
   //조회조건 상태관리
-  const keywordState = useRecoilValue(conditionAtom(conditionKey))
+  const keywordState = useAtomValue(conditionAtom(conditionKey))
   const [customKeyword, setCustomKeyword] = useState<conditionValue | null>({
     locationId: keywordState?.locationId || '0',
     categoryId: keywordState?.categoryId || 'all',
   })
   const { page, setPageValue } = usePage(conditionKey)
   // 에러 상태관리
-  const setErrorState = useSetRecoilState(errorStateSelector)
+  const setErrorState = useSetAtom(errorStateSelector)
 
   //조회조건 select items
   const searchTypes = useSearchTypes([
@@ -315,12 +316,10 @@ const Reserve = (props: ReserveListProps) => {
         columns={columns}
         rowCount={data?.totalElements}
         paginationMode="server"
+        pageSize={GRID_PAGE_SIZE}
+        page={page}
+        onPageChange={handlePageChange}
         getRowId={r => r.reserveId}
-        paginationModel={{
-          page: page,
-          pageSize: GRID_PAGE_SIZE,
-        }}
-        onPaginationModelChange={model => handlePageChange(model.page)}
       />
     </div>
   )

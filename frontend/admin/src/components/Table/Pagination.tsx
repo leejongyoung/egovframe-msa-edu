@@ -1,21 +1,18 @@
 import React from 'react'
 import { Theme } from '@mui/material/styles'
-import makeStyles from '@mui/styles/makeStyles'
-import createStyles from '@mui/styles/createStyles'
+import { makeStyles } from 'tss-react/mui'
 import IconButton from '@mui/material/IconButton'
 import FirstPageIcon from '@mui/icons-material/FirstPage'
 import KeyboardArrowLeft from '@mui/icons-material/KeyboardArrowLeft'
 import KeyboardArrowRight from '@mui/icons-material/KeyboardArrowRight'
 import LastPageIcon from '@mui/icons-material/LastPage'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexShrink: 0,
-      marginLeft: theme.spacing(2.5),
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexShrink: 0,
+    marginLeft: theme.spacing(2.5),
+  },
+}))
 
 interface TablePaginationActionsProps {
   count: number
@@ -30,7 +27,7 @@ interface TablePaginationActionsProps {
 export default function TablePaginationActions(
   props: TablePaginationActionsProps,
 ) {
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { count, page, rowsPerPage, onChangePage } = props
 
   const handleFirstPageButtonClick = (

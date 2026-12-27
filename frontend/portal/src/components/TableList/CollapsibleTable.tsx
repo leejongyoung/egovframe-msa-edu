@@ -5,31 +5,37 @@ import TableCell from '@mui/material/TableCell'
 import TableContainer from '@mui/material/TableContainer'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
-import { GridColDef,
-GridRowModel,
-GridRowId,
-GridRowsProp, } from '@mui/x-data-grid'
+import { GridRowId, GridRowsProp, GridValidRowModel } from '@mui/x-data-grid'
+import useWidth from '@hooks/useWidth'
 import React from 'react'
 import CollapseRow from './CollapseRow'
 import CustomPagination from './CustomPagination'
 
-import useWidth from '@hooks/useWidth'
+/**
+ * 접히는 테이블(DataGrid 미사용)의 컬럼 정의
+ * DataGrid GridColDef 와 같은 이름의 속성을 사용한다.
+ */
+export interface CollapseColDef {
+  field: string
+  headerName?: string
+  headerAlign?: 'left' | 'right' | 'center'
+  align?: 'left' | 'right' | 'center'
+  width?: number
+  flex?: number
+  sortable?: boolean
+  editable?: boolean
+  headerClassName?: string
+  cellClassName?: string
+  valueFormatter?: (value: any, row: GridValidRowModel) => React.ReactNode
+  renderCell?: (params: CollapseCellParams) => React.ReactNode
+}
 
 export interface CollapseCellParams {
   id: GridRowId
   field: string
-  row: GridRowModel
-  value: React.ReactNode
-}
-
-export type CollapseColDef = Pick<
-  GridColDef,
-  'field' | 'headerName' | 'headerAlign' | 'align' | 'width' | 'minWidth' | 'sortable'
-> & {
-  cellClassName?: string
-  headerClassName?: string
-  renderCell?: (params: CollapseCellParams) => React.ReactNode
-  valueFormatter?: (value: React.ReactNode) => React.ReactNode
+  value: any
+  formattedValue: any
+  row: GridValidRowModel
 }
 
 interface CollapsibleTableProps {
@@ -38,7 +44,7 @@ interface CollapsibleTableProps {
   xsColumns: CollapseColDef[]
   rows: GridRowsProp
   rowId?: GridRowId
-  renderCollapseRow: (row: GridRowModel) => React.ReactNode
+  renderCollapseRow: (row: GridValidRowModel) => React.ReactNode
   page: number
   first: boolean
   last: boolean
@@ -50,6 +56,7 @@ interface CollapsibleTableProps {
 }
 
 const CollapsibleTable = (props: CollapsibleTableProps) => {
+  const width = useWidth()
   const {
     hideColumns = false,
     columns,
@@ -63,7 +70,6 @@ const CollapsibleTable = (props: CollapsibleTableProps) => {
     totalPages,
     handleChangePage,
   } = props
-  const width = useWidth()
 
   return (
     <TableContainer className="collapsible" component={Paper}>

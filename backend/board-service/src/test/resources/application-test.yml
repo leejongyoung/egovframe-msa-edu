@@ -10,7 +10,7 @@ spring:
         autodetect: false
 
   datasource:
-    url: jdbc:h2:mem:board-${random.uuid};MODE=MYSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_UPPER=false;NON_KEYWORDS=USER
+    url: jdbc:h2:mem:board-${random.uuid};MODE=MYSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_UPPER=false;NON_KEYWORDS=USER,VALUE,AUTHORIZATION
     username: sa
     password: 
     driver-class-name: org.h2.Driver

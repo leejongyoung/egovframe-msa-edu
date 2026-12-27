@@ -10,14 +10,14 @@ import Checkbox from '@mui/material/Checkbox'
 import Button from '@mui/material/Button'
 import Alert from '@mui/material/Alert'
 import { Theme } from '@mui/material/styles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import { useForm } from 'react-hook-form'
 import { PageProps } from '@pages/_app'
 import { EmailStorage } from '@libs/Storage/emailStorage'
 import { DEFAULT_APP_NAME } from '@constants'
 import { EMAIL_PATTERN } from '@utils'
 
-const useStyles = makeStyles((theme: Theme) => ({
+const useStyles = makeStyles()((theme: Theme) => ({
   paper: {
     marginTop: theme.spacing(10),
     display: 'flex',
@@ -49,7 +49,7 @@ interface ILoginFormProps extends PageProps {
 }
 
 const LoginForm = ({ handleLogin, errorMessage }: ILoginFormProps) => {
-  const classes = useStyles()
+  const { classes } = useStyles()
   const emails = new EmailStorage('login')
 
   const [checked, setChecked] = useState<boolean>(emails.get().isRemember)

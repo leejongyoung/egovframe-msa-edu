@@ -10,10 +10,9 @@ import { Button } from '@mui/material'
 import Box from '@mui/material/Box'
 // material-ui deps
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Switch from '@mui/material/Switch'
-import { DataGrid, GridRenderCellParams, GridColDef } from '@mui/x-data-grid'
+import { DataGrid, GridCellParams, GridColDef } from '@mui/x-data-grid'
 // api
 import {
   IRole,
@@ -29,23 +28,21 @@ import {
 import { format, Page } from '@utils'
 import { AxiosError } from 'axios'
 import { GetServerSideProps } from 'next'
-import { useTranslation } from 'next-i18next/pages'
 import { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
 import React, { useCallback, useMemo, useRef, useState } from 'react'
 // 상태관리 recoil
-import { useRecoilValue, useSetRecoilState } from 'recoil'
+import { useAtomValue, useSetAtom } from 'jotai'
 
 // material-ui style
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      '& .MuiOutlinedInput-input': {
-        padding: theme.spacing(1),
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    '& .MuiOutlinedInput-input': {
+      padding: theme.spacing(1),
     },
-  }),
-)
+  },
+}))
 
 // 권한 그리드 컬럼 정의
 type RoleColumnsType = (
@@ -85,7 +82,7 @@ const getRoleColumns: RoleColumnsType = (data, handleManageRole, t) => [
     align: 'center',
     width: 200,
     sortable: false,
-    valueFormatter: (value, row, column, apiRef) =>
+    valueFormatter: (value: any) =>
       convertStringToDateFormat(value as string, 'yyyy-MM-dd HH:mm:ss'),
   },
   {
@@ -95,7 +92,7 @@ const getRoleColumns: RoleColumnsType = (data, handleManageRole, t) => [
     align: 'center',
     width: 150,
     sortable: false,
-    renderCell: function renderCellRoleId(params: GridRenderCellParams) {
+    renderCell: function renderCellRoleId(params: GridCellParams) {
       return (
         <div>
           <Box>
@@ -174,7 +171,7 @@ const getAuthorizationColumns: AuthorizationColumnsType = (
     align: 'center',
     width: 110,
     sortable: false,
-    renderCell: function renderCellCreatedAt(params: GridRenderCellParams) {
+    renderCell: function renderCellCreatedAt(params: GridCellParams) {
       // eslint-disable-next-line no-param-reassign
       roleAuthorizationApiRef.current = params.api // api
       return (
@@ -204,12 +201,12 @@ export interface IRoleAuthorizationProps {
 const RoleAuthorization = ({ roles, initRoleId }: IRoleAuthorizationProps) => {
   // props 및 전역변수
   // const { id } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const roleAuthorizationApiRef = useRef<any>(null)
   const { t } = useTranslation()
 
   // 버튼 component 상태 전이
-  const setSuccessSnackBar = useSetRecoilState(detailButtonsSnackAtom)
+  const setSuccessSnackBar = useSetAtom(detailButtonsSnackAtom)
 
   // 조회조건 select items
   const searchTypes: IKeywordType[] = [
@@ -231,8 +228,8 @@ const RoleAuthorization = ({ roles, initRoleId }: IRoleAuthorizationProps) => {
    * 상태관리 필요한 훅
    */
   // 조회조건 상태관리
-  const keywordState = useRecoilValue(conditionAtom(conditionKey))
-  const setErrorState = useSetRecoilState(errorStateSelector)
+  const keywordState = useAtomValue(conditionAtom(conditionKey))
+  const setErrorState = useSetAtom(errorStateSelector)
 
   // 현 페이지내 필요한 hook
   const [customAlert, setCustomAlert] = useState<any>({
@@ -514,7 +511,6 @@ const RoleAuthorization = ({ roles, initRoleId }: IRoleAuthorizationProps) => {
         autoHeight
         getRowId={r => r.roleId}
         hideFooter
-        disableRowSelectionExcludeModel
         rowSelectionModel={{
           type: 'include',
           ids: new Set(
@@ -531,19 +527,17 @@ const RoleAuthorization = ({ roles, initRoleId }: IRoleAuthorizationProps) => {
         conditionKey={conditionKey}
       />
       <CustomDataGrid
+        page={page}
         classes={classes}
         rows={data?.content}
         columns={authorizationColumns}
         rowCount={data?.totalElements}
         paginationMode="server"
+        pageSize={GRID_PAGE_SIZE}
+        onPageChange={handlePageChange}
         getRowId={r => r.authorizationNo}
         checkboxSelection
         disableRowSelectionOnClick
-        paginationModel={{
-          page: page,
-          pageSize: GRID_PAGE_SIZE,
-        }}
-        onPaginationModelChange={model => handlePageChange(model.page)}
       />
       <CustomButtons buttons={[saveButton, deleteButton]} />
       <CustomAlert

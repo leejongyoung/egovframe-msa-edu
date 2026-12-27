@@ -8,22 +8,19 @@ import Radio from '@mui/material/Radio'
 import RadioGroup from '@mui/material/RadioGroup'
 import { Theme } from '@mui/material/styles'
 
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      border: '1px solid rgba(0, 0, 0, 0.23)',
-      borderRadius: '4px',
-      padding: theme.spacing(0, 1),
-      marginBottom: theme.spacing(1),
-    },
-    label: {
-      fontSize: '0.75rem',
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    border: '1px solid rgba(0, 0, 0, 0.23)',
+    borderRadius: '4px',
+    padding: theme.spacing(0, 1),
+    marginBottom: theme.spacing(1),
+  },
+  label: {
+    fontSize: '0.75rem',
+  },
+}))
 
 export interface IRadioData extends Omit<FormControlLabelProps, 'control'> {}
 
@@ -40,7 +37,7 @@ const RadioGroupField = ({
   required = false,
   error = false,
 }: RadioGroupFieldProps) => {
-  const classes = useStyles()
+  const { classes } = useStyles()
   return (
     <FormControl error={error} component="fieldset" className={classes.root}>
       <FormLabel

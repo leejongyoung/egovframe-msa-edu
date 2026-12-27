@@ -1,7 +1,6 @@
 import React, { createRef, useEffect, useState } from 'react'
 import { Theme } from '@mui/material/styles'
-import makeStyles from '@mui/styles/makeStyles'
-import createStyles from '@mui/styles/createStyles'
+import { makeStyles } from 'tss-react/mui'
 import Box from '@mui/material/Box'
 import TextField from '@mui/material/TextField'
 import MenuItem from '@mui/material/MenuItem'
@@ -10,38 +9,36 @@ import SearchIcon from '@mui/icons-material/Search'
 import Fab from '@mui/material/Fab'
 import AddIcon from '@mui/icons-material/Add'
 import { conditionAtom, conditionSelector, conditionValue } from '@stores'
-import { useRecoilValue, useSetRecoilState } from 'recoil'
+import { useAtomValue, useSetAtom } from 'jotai'
 
 // styles
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      '& .MuiOutlinedInput-input': {
-        padding: theme.spacing(1),
-      },
-    },
-    search: {
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    '& .MuiOutlinedInput-input': {
       padding: theme.spacing(1),
-      textAlign: 'center',
     },
-    select: {
-      padding: theme.spacing(1),
-      textAlign: 'center',
-      width: '15vw',
-      minWidth: 80,
-      maxWidth: 150,
-    },
-    iconButton: {
-      padding: theme.spacing(1),
-      marginLeft: theme.spacing(1),
-      backgroundColor: theme.palette.background.default,
-    },
-    fab: {
-      marginLeft: theme.spacing(1),
-    },
-  }),
-)
+  },
+  search: {
+    padding: theme.spacing(1),
+    textAlign: 'center',
+  },
+  select: {
+    padding: theme.spacing(1),
+    textAlign: 'center',
+    width: '15vw',
+    minWidth: 80,
+    maxWidth: 150,
+  },
+  iconButton: {
+    padding: theme.spacing(1),
+    marginLeft: theme.spacing(1),
+    backgroundColor: theme.palette.background.default,
+  },
+  fab: {
+    marginLeft: theme.spacing(1),
+  },
+}))
 
 // 조회조건 타입
 export interface ICondition {
@@ -76,11 +73,11 @@ const Search = (props: ISearchProp) => {
     isNotWrapper,
     conditionNodes,
   } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
 
   // 조회조건에 대한 키(conditionKey)로 각 기능에서 조회조건 상태값을 관리한다.
-  const setValue = useSetRecoilState(conditionSelector(conditionKey))
-  const conditionState = useRecoilValue(conditionAtom(conditionKey))
+  const setValue = useSetAtom(conditionSelector(conditionKey))
+  const conditionState = useAtomValue(conditionAtom(conditionKey))
   const [keywordTypeState, setKeywordTypeState] = useState<string>('')
   const inputRef = createRef<HTMLInputElement>()
 
@@ -134,7 +131,13 @@ const Search = (props: ISearchProp) => {
 
   return (
     <div className={classes.root}>
-      <Box display="flex" flexDirection="row" justifyContent="flex-end">
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: 'row',
+          justifyContent: 'flex-end',
+        }}
+      >
         {conditionNodes && conditionNodes}
         <Box className={classes.select}>
           <TextField
@@ -152,14 +155,21 @@ const Search = (props: ISearchProp) => {
             ))}
           </TextField>
         </Box>
-        <Box width="auto" className={classes.search}>
+        <Box
+          className={classes.search}
+          sx={{
+            width: 'auto',
+          }}
+        >
           <TextField
             inputRef={inputRef}
             placeholder="Search..."
-            inputProps={{ 'aria-label': 'search' }}
             variant="outlined"
             onKeyPress={onKeyPress}
             defaultValue={conditionState ? conditionState.keyword : ''}
+            slotProps={{
+              htmlInput: { 'aria-label': 'search' },
+            }}
           />
           <IconButton
             className={classes.iconButton}

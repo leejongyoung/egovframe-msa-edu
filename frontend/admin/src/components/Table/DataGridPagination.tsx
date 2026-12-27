@@ -1,13 +1,17 @@
 import React from 'react'
 import {
+  gridPageCountSelector,
+  gridPageSelector,
   useGridApiContext,
   useGridSelector,
-  gridPageSelector,
-  gridPageCountSelector,
 } from '@mui/x-data-grid'
 import Pagination, { PaginationProps } from '@mui/material/Pagination'
 import PaginationItem from '@mui/material/PaginationItem'
 
+/**
+ * DataGrid pagination slot
+ * (useGridSlotComponentProps → useGridApiContext + selector 로 변경)
+ */
 export default function DataGridPagination(props: PaginationProps) {
   const apiRef = useGridApiContext()
   const page = useGridSelector(apiRef, gridPageSelector)

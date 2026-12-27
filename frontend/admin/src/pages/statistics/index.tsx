@@ -1,5 +1,5 @@
-import { SelectChangeEvent } from '@mui/material/Select'
 import type { TooltipContentProps } from 'recharts'
+import { SelectChangeEvent } from '@mui/material/Select'
 import CustomBarChart from '@components/CustomBarChart'
 import { format as dateFormat, getCurrentDate } from '@libs/date'
 import { Card, CardContent, Typography } from '@mui/material'
@@ -56,7 +56,7 @@ function Statistics(props: StatisticsProps) {
     active,
     payload,
     label,
-  }: TooltipContentProps<number | string, number | string>) => {
+  }: TooltipContentProps<any, any>) => {
     if (!active || !payload || !label) return null
 
     return tooltipContent(
@@ -68,7 +68,7 @@ function Statistics(props: StatisticsProps) {
     active,
     payload,
     label,
-  }: TooltipContentProps<number | string, number | string>) => {
+  }: TooltipContentProps<any, any>) => {
     if (!active || !payload || !label) return null
 
     return tooltipContent(

@@ -1,7 +1,6 @@
 import React, { useContext, useEffect, useState } from 'react'
 import { Theme } from '@mui/material/styles'
-import makeStyles from '@mui/styles/makeStyles'
-import createStyles from '@mui/styles/createStyles'
+import { makeStyles } from 'tss-react/mui'
 import Grid from '@mui/material/Grid'
 import List from '@mui/material/List'
 import ListItem from '@mui/material/ListItem'
@@ -17,25 +16,23 @@ import { formatBytes } from '@utils'
 import { produce } from 'immer'
 import { FileContext } from '.'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      marginTop: '1px',
-      padding: 0,
-    },
-    list: {
-      backgroundColor: theme.palette.background.paper,
-      padding: theme.spacing(0),
-    },
-    item: {
-      padding: theme.spacing(1, 6, 1, 1),
-    },
-    pd0: {
-      padding: theme.spacing(0),
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    marginTop: '1px',
+    padding: 0,
+  },
+  list: {
+    backgroundColor: theme.palette.background.paper,
+    padding: theme.spacing(0),
+  },
+  item: {
+    padding: theme.spacing(1, 6, 1, 1),
+  },
+  pd0: {
+    padding: theme.spacing(0),
+  },
+}))
 
 interface IFileList {
   key: string
@@ -44,7 +41,7 @@ interface IFileList {
 }
 
 const FileList = () => {
-  const classes = useStyles()
+  const { classes } = useStyles()
 
   const { selectedFiles, setSelectedFilesHandler } = useContext(FileContext)
   const [fileList, setFileList] = useState<IFileList[]>([])

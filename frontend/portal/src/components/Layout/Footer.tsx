@@ -5,11 +5,11 @@ import { ISideMenu, menuStateAtom } from '@stores'
 import { translateToLang } from '@utils'
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useRecoilValue } from 'recoil'
+import { useAtomValue } from 'jotai'
 
 const Footer = () => {
   const { i18n } = useTranslation()
-  const menus = useRecoilValue(menuStateAtom)
+  const menus = useAtomValue(menuStateAtom)
 
   const [bottom, setBottom] = useState<ISideMenu>(undefined)
 
@@ -103,7 +103,7 @@ const Footer = () => {
         </div>
       </footer>
     </>
-  );
+  )
 }
 
 export default Footer

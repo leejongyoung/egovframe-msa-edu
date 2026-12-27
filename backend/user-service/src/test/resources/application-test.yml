@@ -11,7 +11,7 @@ spring:
 
   datasource:
     # 컨텍스트마다 독립된 DB 를 쓰도록 임의 이름을 사용한다. H2 2.x 예약어인 user, authorization 은 NON_KEYWORDS 로 식별자 허용한다.
-    url: jdbc:h2:mem:user-${random.uuid};MODE=MYSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_UPPER=false;NON_KEYWORDS=USER,AUTHORIZATION
+    url: jdbc:h2:mem:user-${random.uuid};MODE=MYSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_UPPER=false;NON_KEYWORDS=USER,VALUE,AUTHORIZATION
     username: sa
     password: 
     driver-class-name: org.h2.Driver

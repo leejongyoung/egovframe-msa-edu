@@ -10,49 +10,46 @@ import Collapse from '@mui/material/Collapse'
 import Divider from '@mui/material/Divider'
 import IconButton from '@mui/material/IconButton'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Typography from '@mui/material/Typography'
 import ExpandLessIcon from '@mui/icons-material/ExpandLess'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import User from '@pages/user'
 import { IReserve, IUser, ReserveFormProps } from '@service'
-import { useTranslation } from 'next-i18next/pages'
+import { useTranslation } from 'react-i18next'
 import React, { useEffect, useState } from 'react'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      marginBottom: theme.spacing(2),
-      '& .MuiInputLabel-outlined': {
-        zIndex: 0,
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    marginBottom: theme.spacing(2),
+    '& .MuiInputLabel-outlined': {
+      zIndex: 0,
     },
-    header: {
-      justifyContent: 'space-between',
-    },
-    container: {
-      display: 'flex',
-      flexDirection: 'column',
-    },
-    button: {
-      marginLeft: theme.spacing(4),
-      padding: theme.spacing(0, 1),
-    },
-    content: {
-      width: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      marginBottom: '2rem',
-    },
-    pos: {
-      marginTop: theme.spacing(1),
-      marginBottom: '3rem',
-    },
-  }),
-)
+  },
+  header: {
+    justifyContent: 'space-between',
+  },
+  container: {
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  button: {
+    marginLeft: theme.spacing(4),
+    padding: theme.spacing(0, 1),
+  },
+  content: {
+    width: '100%',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    marginBottom: '2rem',
+  },
+  pos: {
+    marginTop: theme.spacing(1),
+    marginBottom: '3rem',
+  },
+}))
 
 interface ReserveClientInfoProps extends ReserveFormProps {
   data: IReserve
@@ -66,7 +63,7 @@ export interface IUserInfo {
 
 const ReserveClientInfo = (props: ReserveClientInfoProps) => {
   const { control, formState, data, setValue } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { t } = useTranslation()
 
   const [expanded, setExpanded] = useState<boolean>(true)
@@ -136,16 +133,10 @@ const ReserveClientInfo = (props: ReserveClientInfoProps) => {
                 </>
               }
               labelProps={{
-                size: {
-                  xs: 4,
-                  sm: 2,
-                },
+                size: { xs: 4, sm: 2 },
               }}
               valueProps={{
-                size: {
-                  xs: 8,
-                  sm: 10,
-                },
+                size: { xs: 8, sm: 10 },
               }}
             />
             <ControlledTextField

@@ -10,8 +10,7 @@ import MenuItem from '@mui/material/MenuItem'
 import Paper from '@mui/material/Paper'
 import Select from '@mui/material/Select'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Tab from '@mui/material/Tab'
 import CheckBoxIcon from '@mui/icons-material/CheckBox'
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank'
@@ -20,40 +19,38 @@ import { detailButtonsSnackAtom, errorStateSelector } from '@stores'
 import { GetServerSideProps } from 'next'
 import React, { createRef, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSetRecoilState } from 'recoil'
+import { useSetAtom } from 'jotai'
 import { menuRoleService } from 'src/service/MenuRole'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      '& .MuiButtonGroup-contained': {
-        boxShadow: theme.shadows[0],
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    '& .MuiButtonGroup-contained': {
+      boxShadow: theme.shadows[0],
     },
-    paper: {
-      display: 'flex',
-      flexDirection: 'column',
-      padding: theme.spacing(2),
-      background: theme.palette.background.paper,
+  },
+  paper: {
+    display: 'flex',
+    flexDirection: 'column',
+    padding: theme.spacing(2),
+    background: theme.palette.background.paper,
+  },
+  select: {
+    minWidth: 150,
+    maxWidth: 300,
+  },
+  buttons: {
+    padding: theme.spacing(1, 0.5),
+  },
+  buttonGroup: {
+    '& .MuiButton-containedSizeSmall': {
+      padding: '4px 6px',
+      fontSize: '0.8rem',
     },
-    select: {
-      minWidth: 150,
-      maxWidth: 300,
-    },
-    buttons: {
-      padding: theme.spacing(1, 0.5),
-    },
-    buttonGroup: {
-      '& .MuiButton-containedSizeSmall': {
-        padding: '4px 6px',
-        fontSize: '0.8rem',
-      },
-      whiteSpace: 'nowrap',
-      marginRight: theme.spacing(1),
-    },
-  }),
-)
+    whiteSpace: 'nowrap',
+    marginRight: theme.spacing(1),
+  },
+}))
 
 export interface MenuRoleProps {
   sites: ISite[]
@@ -62,12 +59,12 @@ export interface MenuRoleProps {
 
 const MenuRole = (props: MenuRoleProps) => {
   const { sites, roles } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { t } = useTranslation()
 
   const treeViewRef = createRef<CustomTreeViewType>() //treeview Ref
-  const setErrorState = useSetRecoilState(errorStateSelector)
-  const setSuccessSnackBar = useSetRecoilState(detailButtonsSnackAtom)
+  const setErrorState = useSetAtom(errorStateSelector)
+  const setSuccessSnackBar = useSetAtom(detailButtonsSnackAtom)
 
   const [tabs, setTabs] = useState<React.ReactNode>(undefined)
   const [siteState, setSiteState] = useState<number>(sites ? sites[0].id : null)

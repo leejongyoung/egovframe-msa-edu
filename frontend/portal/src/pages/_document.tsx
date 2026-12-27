@@ -1,25 +1,35 @@
 import React from 'react'
-import ServerStyleSheets from '@mui/styles/ServerStyleSheets';
 import Document, {
   DocumentContext,
+  DocumentInitialProps,
   Head,
   Html,
   Main,
   NextScript,
 } from 'next/document'
+import {
+  DocumentHeadTags,
+  DocumentHeadTagsProps,
+  documentGetInitialProps,
+} from '@mui/material-nextjs/v16-pagesRouter'
 
-export default class MyDocument extends Document {
-  loadWindowProperty = locale => (
+type MyDocumentProps = DocumentInitialProps & DocumentHeadTagsProps
+
+export default class MyDocument extends Document<MyDocumentProps> {
+  loadWindowProperty = (locale: string) => (
     <script
       dangerouslySetInnerHTML={{ __html: `window.__localeId__= "${locale}"` }}
     ></script>
   )
+
   render() {
-    const { loadWindowProperty } = this
     const { locale } = this.props
     return (
       <Html lang={locale}>
-        <Head />
+        <Head>
+          {/* MUI(Emotion) SSR 스타일 주입 (기존 JSS ServerStyleSheets 대체) */}
+          <DocumentHeadTags {...this.props} />
+        </Head>
         <body>
           {this.loadWindowProperty(locale)}
           <Main />
@@ -31,22 +41,6 @@ export default class MyDocument extends Document {
 }
 
 MyDocument.getInitialProps = async (ctx: DocumentContext) => {
-  const sheets = new ServerStyleSheets()
-  const originalRenderPage = ctx.renderPage
-
-  ctx.renderPage = () =>
-    originalRenderPage({
-      enhanceApp: App => props => sheets.collect(<App {...props} />),
-    })
-
-  const initialProps = await Document.getInitialProps(ctx)
-
-  return {
-    ...initialProps,
-    // Styles fragment is rendered after the app and page rendering finish.
-    styles: [
-      ...React.Children.toArray(initialProps.styles),
-      sheets.getStyleElement(),
-    ],
-  }
+  const finalProps = await documentGetInitialProps(ctx)
+  return finalProps
 }

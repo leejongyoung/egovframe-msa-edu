@@ -23,7 +23,7 @@ public class R2dbcConfig {
         // ConnectionFactoryBuilder 로 만들어 Boot 의 DB 타입 판별(options-capable)을 지원하고,
         // 컨텍스트마다 독립된 인메모리 DB 를 사용한다.
         return ConnectionFactoryBuilder
-                .withUrl("r2dbc:h2:mem:///reserve-request-" + UUID.randomUUID() + "?DB_CLOSE_DELAY=-1")
+                .withUrl("r2dbc:h2:mem:///reserve-request-" + UUID.randomUUID() + "?DB_CLOSE_DELAY=-1&MODE=MySQL")
                 .build();
     }
 

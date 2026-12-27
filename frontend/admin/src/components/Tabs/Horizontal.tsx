@@ -1,18 +1,15 @@
 import Paper from '@mui/material/Paper'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Tabs, { TabsProps } from '@mui/material/Tabs'
 import React, { useState } from 'react'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      background: theme.palette.background.default,
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    background: theme.palette.background.default,
+  },
+}))
 
 interface HorizontalTabsProps extends TabsProps {
   tabs: React.ReactNode
@@ -22,10 +19,10 @@ interface HorizontalTabsProps extends TabsProps {
 
 const HorizontalTabs = (props: HorizontalTabsProps) => {
   const { tabs, init, handleTab, ...rest } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const [value, setValue] = useState<string | number>(init)
 
-  const handleChange = (event: React.SyntheticEvent, newValue: number) => {
+  const handleChange = (event: React.ChangeEvent<{}>, newValue: number) => {
     handleTab(newValue)
     setValue(newValue)
   }

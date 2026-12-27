@@ -35,7 +35,7 @@ import static org.mockito.Mockito.mock;
 @SpringBootConfiguration
 @ImportAutoConfiguration({ReactiveWebServerFactoryAutoConfiguration.class,
     WebFluxAutoConfiguration.class, HttpHandlerAutoConfiguration.class, JacksonAutoConfiguration.class, ValidationAutoConfiguration.class})
-// Direct advice import compensates for unmerged prerequisite PR #316; discovery is tested there.
+// This isolated slice imports advice directly; ReactiveErrorResponseTest covers application discovery.
 @Import({ReserveApiController.class, ReserveService.class, ExceptionHandlerAdvice.class})
 public class ReserveRequestHttpSliceApplication {
     public static final String OWNER = "authenticated-owner";

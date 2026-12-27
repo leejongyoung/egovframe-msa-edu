@@ -1,5 +1,5 @@
 import { TZ } from '@constants/env'
-import { format as fnsFormat, Locale } from 'date-fns'
+import { format as fnsFormat, type Locale } from 'date-fns'
 import { toZonedTime } from 'date-fns-tz'
 import { ko, enUS } from 'date-fns/locale'
 
@@ -10,7 +10,7 @@ export const defaultlocales: Record<string, Locale> = { ko, enUS }
 const locale =
   typeof window !== 'undefined'
     ? defaultlocales[window.__localeId__]
-    : defaultlocales[global.__localeId__] // Check browser, server
+    : defaultlocales[globalThis.__localeId__] // Check browser, server
 
 // by providing a default string of 'PP' or any of its variants for `formatStr`
 // it will format dates in whichever way is appropriate to the locale

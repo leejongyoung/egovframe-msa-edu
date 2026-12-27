@@ -10,38 +10,39 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import MenuItem from '@mui/material/MenuItem'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
-import { GridRenderCellParams, GridColDef } from '@mui/x-data-grid'
+import {
+  GridRenderCellParams,
+  GridCellParams,
+  GridColDef,
+} from '@mui/x-data-grid'
 import { ICode, ILocation, locationService, reserveItemService } from '@service'
 import { conditionAtom, conditionValue, errorStateSelector } from '@stores'
 import { Page, rownum } from '@utils'
 import { GetServerSideProps } from 'next'
 import { useRouter } from 'next/router'
 import React, { useCallback, useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { TFunction } from 'i18next'
-import { useRecoilValue, useSetRecoilState } from 'recoil'
+import { useTranslation } from 'react-i18next'
+import { useAtomValue, useSetAtom } from 'jotai'
 // material-ui style
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      '& .MuiOutlinedInput-input': {
-        padding: theme.spacing(1),
-      },
-    },
-    search: {
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    '& .MuiOutlinedInput-input': {
       padding: theme.spacing(1),
-      textAlign: 'center',
-      width: '10vw',
-      maxWidth: 100,
-      minWidth: 80,
     },
-  }),
-)
+  },
+  search: {
+    padding: theme.spacing(1),
+    textAlign: 'center',
+    width: '10vw',
+    maxWidth: 100,
+    minWidth: 80,
+  },
+}))
 const conditionKey = 'reserve-item'
 
 type ColumnType = (
@@ -68,10 +69,10 @@ const getColumns: ColumnType = (
       align: 'center',
       flex: 0.5,
       sortable: false,
-      valueGetter: (value, row, column, apiRef) =>
+      renderCell: (params: GridRenderCellParams) =>
         rownum(
           data,
-          apiRef.current.getRowIndexRelativeToVisibleRows(row.id),
+          params.api.getRowIndexRelativeToVisibleRows(params.id),
           'asc',
         ),
     },
@@ -115,7 +116,7 @@ const getColumns: ColumnType = (
       hide: handlePopup ? true : false,
       sortable: false,
       flex: 1,
-      renderCell: (params: GridRenderCellParams) => (
+      renderCell: (params: GridCellParams) => (
         <Switch
           checked={Boolean(params.value)}
           onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
@@ -131,7 +132,7 @@ const getColumns: ColumnType = (
       align: 'center',
       sortable: false,
       flex: 1,
-      valueFormatter: (value, row, column, apiRef) =>
+      valueFormatter: (value: any) =>
         convertStringToDateFormat(value as string, 'yyyy-MM-dd HH:mm:ss'),
     },
     {
@@ -140,7 +141,7 @@ const getColumns: ColumnType = (
       headerAlign: 'center',
       align: 'center',
       sortable: false,
-      renderCell: (params: GridRenderCellParams) => {
+      renderCell: (params: GridCellParams) => {
         return handlePopup ? (
           <Button
             onClick={() => {
@@ -170,14 +171,14 @@ export type ReserveItemProps = PopupProps & {
 
 const ReserveItem = (props: ReserveItemProps) => {
   const { handlePopup, locations, categories } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { t } = useTranslation()
   const router = useRouter()
 
   //조회조건 상태관리
-  const keywordState = useRecoilValue(conditionAtom(conditionKey))
+  const keywordState = useAtomValue(conditionAtom(conditionKey))
   // 에러 상태관리
-  const setErrorState = useSetRecoilState(errorStateSelector)
+  const setErrorState = useSetAtom(errorStateSelector)
 
   const [customKeyword, setCustomKeyword] = useState<conditionValue | null>({
     locationId: keywordState?.locationId || '0',
@@ -327,12 +328,10 @@ const ReserveItem = (props: ReserveItemProps) => {
         columns={columns}
         rowCount={data?.totalElements}
         paginationMode="server"
+        pageSize={GRID_PAGE_SIZE}
+        page={page}
+        onPageChange={handlePageChange}
         getRowId={r => r.reserveItemId}
-        paginationModel={{
-          page: page,
-          pageSize: GRID_PAGE_SIZE,
-        }}
-        onPaginationModelChange={model => handlePageChange(model.page)}
       />
     </div>
   )

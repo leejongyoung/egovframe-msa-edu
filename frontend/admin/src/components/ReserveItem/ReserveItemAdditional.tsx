@@ -10,31 +10,28 @@ import Collapse from '@mui/material/Collapse'
 import Divider from '@mui/material/Divider'
 import IconButton from '@mui/material/IconButton'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { ICode, ReserveItemFormProps } from '@service'
-import { useTranslation } from 'next-i18next/pages'
+import { useTranslation } from 'react-i18next'
 import React, { useEffect, useState } from 'react'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      marginBottom: theme.spacing(2),
-      '& .MuiInputLabel-outlined': {
-        zIndex: 0,
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    marginBottom: theme.spacing(2),
+    '& .MuiInputLabel-outlined': {
+      zIndex: 0,
     },
-    header: {
-      justifyContent: 'space-between',
-    },
-    container: {
-      display: 'flex',
-      flexDirection: 'column',
-    },
-  }),
-)
+  },
+  header: {
+    justifyContent: 'space-between',
+  },
+  container: {
+    display: 'flex',
+    flexDirection: 'column',
+  },
+}))
 
 interface ReserveItemAdditionalProps extends ReserveItemFormProps {
   targets: ICode[]
@@ -51,7 +48,7 @@ const containKeys: string[] = [
 
 const ReserveItemAdditional = (props: ReserveItemAdditionalProps) => {
   const { control, formState, targets } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { t, i18n } = useTranslation()
   const [expanded, setExpanded] = useState<boolean>(true)
   const [errorText, setErrorText] = useState<string | undefined>(undefined)
@@ -78,8 +75,10 @@ const ReserveItemAdditional = (props: ReserveItemAdditionalProps) => {
           <CardHeader
             title={t('reserve_item.add_information')}
             subheader={errorText && errorText}
-            subheaderTypographyProps={{
-              color: 'error',
+            slotProps={{
+              subheader: {
+                color: 'error',
+              },
             }}
           />
           <IconButton onClick={handleExpandClick} size="large">

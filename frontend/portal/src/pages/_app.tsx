@@ -2,9 +2,10 @@ import React, { useEffect } from 'react'
 import axios from 'axios'
 import Head from 'next/head'
 import { AppContext, AppProps } from 'next/app'
-import { appWithTranslation, useTranslation } from 'next-i18next/pages'
+import { useTranslation } from 'react-i18next'
 import '@libs/i18n'
-import { RecoilRoot } from 'recoil'
+import { Provider } from 'jotai'
+import { AppCacheProvider } from '@mui/material-nextjs/v16-pagesRouter'
 import App from '@components/App'
 import GlobalStyles from '@components/App/GlobalStyles'
 import {
@@ -14,50 +15,35 @@ import {
 } from '@constants'
 import { useLocalStorage } from '@hooks/useLocalStorage'
 import { SnackbarProvider } from 'notistack'
-import { ThemeProvider, Theme, StyledEngineProvider } from '@mui/material/styles';
-import { ThemeProvider as StylesThemeProvider } from '@mui/styles'
+import { ThemeProvider } from '@mui/material/styles'
 import theme from '@styles/theme'
 import { SITE_ID } from '@constants/env'
 import { CookiesProvider } from 'react-cookie'
-
-
-declare module '@mui/styles/defaultTheme' {
-  // eslint-disable-next-line @typescript-eslint/no-empty-interface
-  interface DefaultTheme extends Theme {}
-}
-
 
 // axios 기본 설정
 axios.defaults.headers.common[CUSTOM_HEADER_SITE_ID_KEY] = SITE_ID
 axios.defaults.baseURL = BASE_URL
 axios.defaults.withCredentials = true
 
-const MyApp = ({ Component, pageProps }: AppProps) => {
+const MyApp = (props: AppProps) => {
+  const { Component, pageProps } = props
   /**
    * locales
    */
 
   const { i18n } = useTranslation()
-  const [storedValue, setValue] = useLocalStorage('locale', i18n.language)
+  const [storedValue] = useLocalStorage('locale', i18n.language)
   useEffect(() => {
     if (storedValue !== i18n.language) {
       i18n.changeLanguage(storedValue)
     }
   }, [i18n, storedValue])
 
-  useEffect(() => {
-    // Remove the server-side injected CSS.
-    const jssStyles = document.querySelector('#jss-server-side')
-    if (jssStyles) {
-      jssStyles.parentElement!.removeChild(jssStyles)
-    }
-  }, [])
-
   return (
-    <RecoilRoot>
-      <StyledEngineProvider injectFirst>
+    // MUI(Emotion) 스타일 캐시 - SSR 시 _document 의 DocumentHeadTags 와 함께 동작
+    <AppCacheProvider {...props}>
+      <Provider>
         <ThemeProvider theme={theme}>
-          <StylesThemeProvider theme={theme}>
           <GlobalStyles>
             <Head>
               <link rel="icon" type="image/x-icon" href="/favicon.ico"></link>
@@ -84,11 +70,10 @@ const MyApp = ({ Component, pageProps }: AppProps) => {
               </CookiesProvider>
             </SnackbarProvider>
           </GlobalStyles>
-          </StylesThemeProvider>
         </ThemeProvider>
-      </StyledEngineProvider>
-    </RecoilRoot>
-  );
+      </Provider>
+    </AppCacheProvider>
+  )
 }
 
 MyApp.getInitialProps = async ({ Component, ctx, router }: AppContext) => {
@@ -104,9 +89,9 @@ MyApp.getInitialProps = async ({ Component, ctx, router }: AppContext) => {
     }
   }
 
-  global.__localeId__ = locale
+  globalThis.__localeId__ = locale
 
   return { pageProps }
 }
 
-export default appWithTranslation(MyApp)
+export default MyApp

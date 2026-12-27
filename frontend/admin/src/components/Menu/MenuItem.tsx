@@ -1,12 +1,10 @@
 import Collapse from '@mui/material/Collapse'
 import Icon from '@mui/material/Icon'
 import List from '@mui/material/List'
-import ListItemButton from '@mui/material/ListItemButton'
 import ListItemIcon from '@mui/material/ListItemIcon'
 import ListItemText from '@mui/material/ListItemText'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import ExpandLess from '@mui/icons-material/ExpandLess'
 import ExpandMore from '@mui/icons-material/ExpandMore'
 import { currentMenuStateAtom, ISideMenu } from '@stores'
@@ -14,29 +12,28 @@ import theme from '@styles/theme'
 import { useRouter } from 'next/router'
 import React, { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useRecoilValue } from 'recoil'
+import { useAtomValue } from 'jotai'
+import ListItemButton from '@mui/material/ListItemButton'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      '& .MuiListItemIcon-root': {
-        minWidth: '36px',
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    '& .MuiListItemIcon-root': {
+      minWidth: '36px',
     },
-    menuItem: {
-      borderBottom: '1px solid #edf1f7',
-      display: 'flex',
-      overflow: 'hidden',
-      width: 'auto',
-      transition: 'all 300ms linear',
-      position: 'relative',
-      backgroundColor: 'transparent',
-    },
-    active: {
-      color: theme.palette.primary.main,
-    },
-  }),
-)
+  },
+  menuItem: {
+    borderBottom: '1px solid #edf1f7',
+    display: 'flex',
+    overflow: 'hidden',
+    width: 'auto',
+    transition: 'all 300ms linear',
+    position: 'relative',
+    backgroundColor: 'transparent',
+  },
+  active: {
+    color: theme.palette.primary.main,
+  },
+}))
 
 export interface IMenuItemProps extends ISideMenu {
   drawerOpen: boolean
@@ -49,11 +46,11 @@ export interface IMenuItemProps extends ISideMenu {
 
 const MenuItem: React.FC<IMenuItemProps> = props => {
   const { expanded, drawerOpen } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const router = useRouter()
   const { i18n } = useTranslation()
 
-  const current = useRecoilValue(currentMenuStateAtom)
+  const current = useAtomValue(currentMenuStateAtom)
 
   const [open, setOpen] = useState<boolean>(expanded || false)
 

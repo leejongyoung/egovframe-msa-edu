@@ -8,28 +8,14 @@ contributions to `eGovFramework/egovframe-msa-edu`.
 
 - `main` must remain byte-identical to upstream `main`. Never commit to it.
   `.github/workflows/sync-upstream-main.yml` fast-forwards it daily and on
-  manual dispatch. Divergence fails without force-pushing.
+  manual dispatch. Divergence is reported without force-pushing. Integration needs a reviewed fork PR.
 - `work` is this fork's default integration branch. Develop upstream-bound
   changes on a topic from `main`; develop fork infrastructure on a topic from
   `work`. Open a fork PR against `work` and review its CI before submission.
-- Upstream also has release branches and Dependabot branches. This fork tracks none of them: the sync workflow
-  never touches them, and nothing is merged or cherry-picked automatically between them and `main`/`work`.
-  Roles (full-history comparison against upstream `main`, 2026-10-27):
-
-  | Branch | Role | Fork handling |
-  | --- | --- | --- |
-  | `4.0.x`–`4.3.x` | Legacy lines (Spring Boot 2.x, Java 1.8, last commit 2026-05-18); this fork treats them as historical snapshots | Not tracked, not mirrored |
-  | `5.0.x` | Direct center commits observed (3 unique commits; same Boot 3.5.6/Java 17 as `main`); release/back-merge policy unconfirmed | Not tracked, no automatic merge either way; use `main` |
-  | `main` | Upstream development line; target of all 78 observed merged contributions since 2026-06-01 | Mirrored byte-for-byte by fork `main` |
-  | `dependabot/*` | Upstream bot PR heads | Not tracked |
-  | `work` | Fork-only integration branch | Where fork work and CI live |
-
-  `5.0.x` fixes cannot be inferred from branch divergence alone; `security.md` does not name `5.0.x`, and how the
-  center releases or back-merges it is undocumented. Do not ask upstream. Upstream fixes reach this fork through
-  `main` only; request or apply nothing on `5.0.x`.
+- Numeric `x.y.x` release lines are fast-forward mirrors only. Do not merge them into `work` or mirror Dependabot branches.
 
 Upstream's existing workflows target `main`. The separate fork CI targets
-`work` PRs and pushes and runs: Gradle builds for ten backend services (JDK 17), plus npm builds for admin and portal (Node 22).
+`work` PRs and pushes and runs: Gradle builds for nine backend services (JDK 17), plus npm builds for admin and portal (Node 24).
 Use that result as the baseline check. For changes outside its tested scope,
 add a targeted verification and record the exact command/result in the PR.
 

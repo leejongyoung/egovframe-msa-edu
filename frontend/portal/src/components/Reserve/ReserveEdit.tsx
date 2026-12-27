@@ -5,9 +5,8 @@ import { DEFAULT_ERROR_MESSAGE } from '@constants'
 import { convertStringToDateFormat } from '@libs/date'
 import Backdrop from '@mui/material/Backdrop'
 import CircularProgress from '@mui/material/CircularProgress'
-import { Theme } from '@mui/material/styles';
-import createStyles from '@mui/styles/createStyles';
-import makeStyles from '@mui/styles/makeStyles';
+import { Theme } from '@mui/material/styles'
+import { makeStyles } from 'tss-react/mui'
 import { IReserveComplete } from '@pages/reserve/[category]/[id]'
 import {
   IReserve,
@@ -30,18 +29,16 @@ import {
   useWatch,
 } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { useRecoilValue, useSetRecoilState } from 'recoil'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { ReserveDateRangeField } from './ReserveDateRangeField'
 import ReserveEventSource from './ReserveEventSource'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    backdrop: {
-      zIndex: theme.zIndex.drawer + 1,
-      color: '#fff',
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  backdrop: {
+    zIndex: theme.zIndex.drawer + 1,
+    color: '#fff',
+  },
+}))
 
 interface ReserveEditProps {
   reserveItem: IReserveItem
@@ -55,14 +52,14 @@ export interface ReserveEditFormProps {
 }
 
 const ReserveEdit = (props: ReserveEditProps) => {
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { reserveItem, setComplete } = props
   const router = useRouter()
   const { t, i18n } = useTranslation()
 
-  const user = useRecoilValue(userAtom)
+  const user = useAtomValue(userAtom)
 
-  const setErrorState = useSetRecoilState(errorStateSelector)
+  const setErrorState = useSetAtom(errorStateSelector)
   const [loading, setLoading] = useState<boolean>(false)
   const [currentInventoryQty, setCurrentInventoryQty] = useState<number | null>(
     reserveItem.inventoryQty || null,
@@ -76,7 +73,7 @@ const ReserveEdit = (props: ReserveEditProps) => {
   const methods = useForm<ReserveSavePayload>()
   const { control, formState, setError, clearErrors, handleSubmit } = methods
 
-  const uploadRef = useRef<UploadType>()
+  const uploadRef = useRef<UploadType>(null)
 
   const watchStartDate = useWatch({
     control,

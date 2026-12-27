@@ -1,14 +1,20 @@
 import React from 'react'
 import Pagination, { PaginationProps } from '@mui/material/Pagination'
-import PaginationItem from '@mui/material/PaginationItem'
 import {
   gridPageCountSelector,
   gridPageSelector,
   useGridApiContext,
   useGridSelector,
 } from '@mui/x-data-grid'
+import PaginationItem from '@mui/material/PaginationItem'
 
-const DataGridPagination = (props: PaginationProps) => {
+interface DataGridPaginationProps extends PaginationProps {}
+
+/**
+ * DataGrid pagination slot
+ * (useGridSlotComponentProps → useGridApiContext + selector 로 변경)
+ */
+const DataGridPagination = (props: DataGridPaginationProps) => {
   const apiRef = useGridApiContext()
   const page = useGridSelector(apiRef, gridPageSelector)
   const pageCount = useGridSelector(apiRef, gridPageCountSelector)
@@ -19,10 +25,10 @@ const DataGridPagination = (props: PaginationProps) => {
         color="primary"
         page={page + 1}
         count={pageCount}
-        showFirstButton
-        showLastButton
+        showFirstButton={true}
+        showLastButton={true}
         renderItem={item => <PaginationItem {...item} />}
-        onChange={(_, value) => apiRef.current.setPage(value - 1)}
+        onChange={(event, value) => apiRef.current.setPage(value - 1)}
         {...props}
       />
     </div>
