@@ -59,7 +59,7 @@ const GoogleLoginButton = (props: ISocialButton) => {
               return
             }
             handleClick?.({ tokenId: credential, googleId: payload.sub })
-          }
+          }}
           onError={() => handleClick?.({ error: 'google_login_failed' })}
           text="signin_with"
         />
