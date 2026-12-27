@@ -10,37 +10,34 @@ import Divider from '@mui/material/Divider'
 import Grid from '@mui/material/Grid'
 import IconButton from '@mui/material/IconButton'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Typography from '@mui/material/Typography'
 import ExpandLessIcon from '@mui/icons-material/ExpandLess'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import { ICode, IReserveItemRelation } from '@service'
-import { useTranslation } from 'next-i18next/pages'
+import { useTranslation } from 'react-i18next'
 import React, { useState } from 'react'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      marginBottom: theme.spacing(2),
-      '& .MuiInputLabel-outlined': {
-        zIndex: 0,
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    marginBottom: theme.spacing(2),
+    '& .MuiInputLabel-outlined': {
+      zIndex: 0,
     },
-    header: {
-      justifyContent: 'space-between',
-    },
-    container: {
-      display: 'flex',
-      flexDirection: 'column',
-    },
-    button: {
-      marginLeft: theme.spacing(4),
-      padding: theme.spacing(0, 1),
-    },
-  }),
-)
+  },
+  header: {
+    justifyContent: 'space-between',
+  },
+  container: {
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  button: {
+    marginLeft: theme.spacing(4),
+    padding: theme.spacing(0, 1),
+  },
+}))
 
 interface ReserveItemInfoProps {
   data: IReserveItemRelation
@@ -50,7 +47,7 @@ interface ReserveItemInfoProps {
 
 const ReserveItemInfo = (props: ReserveItemInfoProps) => {
   const { data, handleSearchItem, reserveStatus } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState<boolean>(true)
 
@@ -117,16 +114,10 @@ const ReserveItemInfo = (props: ReserveItemInfoProps) => {
                   </>
                 }
                 labelProps={{
-                  size: {
-                    xs: 4,
-                    sm: 2,
-                  },
+                  size: { xs: 4, sm: 2 },
                 }}
                 valueProps={{
-                  size: {
-                    xs: 8,
-                    sm: 10,
-                  },
+                  size: { xs: 8, sm: 10 },
                 }}
               />
             </Grid>
@@ -202,16 +193,10 @@ const ReserveItemInfo = (props: ReserveItemInfoProps) => {
                 label={`${t('common.free')} ${t('common.paid')}`}
                 value={data.isPaid ? t('common.paid') : t('common.free')}
                 labelProps={{
-                  size: {
-                    xs: 4,
-                    sm: 2,
-                  },
+                  size: { xs: 4, sm: 2 },
                 }}
                 valueProps={{
-                  size: {
-                    xs: 8,
-                    sm: 10,
-                  },
+                  size: { xs: 8, sm: 10 },
                 }}
               />
             </Grid>
@@ -230,16 +215,10 @@ const ReserveItemInfo = (props: ReserveItemInfoProps) => {
                     )
                   }
                   labelProps={{
-                    size: {
-                      xs: 4,
-                      sm: 2,
-                    },
+                    size: { xs: 4, sm: 2 },
                   }}
                   valueProps={{
-                    size: {
-                      xs: 8,
-                      sm: 10,
-                    },
+                    size: { xs: 8, sm: 10 },
                   }}
                 />
               </Grid>

@@ -8,8 +8,7 @@ import {
 } from '@components/Reserve'
 import { UploadType } from '@components/Upload'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import ReserveItem from '@pages/reserve-item'
 import {
   fileService,
@@ -28,19 +27,17 @@ import { useRouter } from 'next/router'
 import React, { useEffect, useRef, useState } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { useSetRecoilState } from 'recoil'
+import { useSetAtom } from 'jotai'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      marginTop: theme.spacing(1),
-      '& .MuiOutlinedInput-input': {
-        padding: theme.spacing(2),
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    marginTop: theme.spacing(1),
+    '& .MuiOutlinedInput-input': {
+      padding: theme.spacing(2),
     },
-  }),
-)
+  },
+}))
 
 interface ReserveDetailProps {
   reserveId?: string
@@ -51,15 +48,15 @@ interface ReserveDetailProps {
 
 const ReserveDetail = (props: ReserveDetailProps) => {
   const { reserveId, reserveItem, initData, status } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const router = useRouter()
 
   const { t } = useTranslation()
-  const uploadRef = useRef<UploadType>()
+  const uploadRef = useRef<UploadType>(null)
 
   // 상태관리 hook
-  const setErrorState = useSetRecoilState(errorStateSelector)
-  const setSuccessSnackBar = useSetRecoilState(detailButtonsSnackAtom)
+  const setErrorState = useSetAtom(errorStateSelector)
+  const setSuccessSnackBar = useSetAtom(detailButtonsSnackAtom)
 
   //form hook
   const methods = useForm<IReserve>({

@@ -8,34 +8,35 @@ import useSearchTypes from '@hooks/useSearchType'
 import { convertStringToDateFormat } from '@libs/date'
 // material-ui deps
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Switch from '@mui/material/Switch'
-import { GridRenderCellParams, GridColDef } from '@mui/x-data-grid'
+import {
+  GridRenderCellParams,
+  GridCellParams,
+  GridColDef,
+} from '@mui/x-data-grid'
 //api
 import { policyService } from '@service'
 import { conditionAtom, errorStateSelector } from '@stores'
 import { Page, rownum } from '@utils'
 import { AxiosError } from 'axios'
 import { GetServerSideProps, NextPage } from 'next'
-import { useTranslation } from 'next-i18next/pages'
 import { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
 import { useRouter } from 'next/router'
 import React, { useCallback, useMemo } from 'react'
 // 상태관리 recoil
-import { useRecoilValue, useSetRecoilState } from 'recoil'
+import { useAtomValue, useSetAtom } from 'jotai'
 
 // material-ui style
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      '& .MuiOutlinedInput-input': {
-        padding: theme.spacing(1),
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    '& .MuiOutlinedInput-input': {
+      padding: theme.spacing(1),
     },
-  }),
-)
+  },
+}))
 
 //그리드 컬럼 정의
 type ColumnsType = (
@@ -62,10 +63,10 @@ const getColumns: ColumnsType = (
       headerAlign: 'center',
       align: 'center',
       sortable: false,
-      valueGetter: (value, row, column, apiRef) =>
+      renderCell: (params: GridRenderCellParams) =>
         rownum(
           data,
-          apiRef.current.getRowIndexRelativeToVisibleRows(row.id),
+          params.api.getRowIndexRelativeToVisibleRows(params.id),
           'desc',
         ),
     },
@@ -76,8 +77,8 @@ const getColumns: ColumnsType = (
       align: 'center',
       width: 150,
       sortable: false,
-      valueGetter: (value, row, column, apiRef) => {
-        const type = typeList?.find(item => item.codeId === value)
+      renderCell: (params: GridRenderCellParams) => {
+        const type = typeList?.find(item => item.codeId === params.value)
         return type?.codeName || ''
       },
     },
@@ -95,7 +96,7 @@ const getColumns: ColumnsType = (
       align: 'center',
       width: 120,
       sortable: false,
-      renderCell: (params: GridRenderCellParams) => (
+      renderCell: (params: GridCellParams) => (
         <Switch
           checked={Boolean(params.value)}
           onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
@@ -111,7 +112,7 @@ const getColumns: ColumnsType = (
       align: 'center',
       width: 120,
       sortable: false,
-      valueFormatter: (value, row, column, apiRef) => {
+      valueFormatter: (value: any) => {
         return convertStringToDateFormat(value as string, 'yyyy-MM-dd HH:mm:ss')
       },
     },
@@ -122,7 +123,7 @@ const getColumns: ColumnsType = (
       align: 'center',
       width: 200,
       sortable: false,
-      renderCell: (params: GridRenderCellParams) => (
+      renderCell: (params: GridCellParams) => (
         <GridButtons
           id={params.value as string}
           handleDelete={deletePolicy}
@@ -149,7 +150,7 @@ export interface IPolicyProps {
 const Policy: NextPage<IPolicyProps> = ({ typeList }) => {
   // props 및 전역변수
   // const { id } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const route = useRouter()
 
   const { t } = useTranslation()
@@ -157,8 +158,8 @@ const Policy: NextPage<IPolicyProps> = ({ typeList }) => {
    * 상태관리 필요한 훅
    */
   //조회조건 상태관리
-  const keywordState = useRecoilValue(conditionAtom(conditionKey))
-  const setErrorState = useSetRecoilState(errorStateSelector)
+  const keywordState = useAtomValue(conditionAtom(conditionKey))
+  const setErrorState = useSetAtom(errorStateSelector)
 
   //현 페이지내 필요한 hook
   const { page, setPageValue } = usePage(conditionKey)
@@ -264,11 +265,9 @@ const Policy: NextPage<IPolicyProps> = ({ typeList }) => {
         columns={columns}
         rowCount={data?.totalElements}
         paginationMode="server"
-        paginationModel={{
-          page: page,
-          pageSize: GRID_PAGE_SIZE,
-        }}
-        onPaginationModelChange={model => handlePageChange(model.page)}
+        pageSize={GRID_PAGE_SIZE}
+        page={page}
+        onPageChange={handlePageChange}
       />
     </div>
   )

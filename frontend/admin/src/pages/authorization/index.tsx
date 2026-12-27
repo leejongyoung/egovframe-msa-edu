@@ -6,9 +6,12 @@ import { GRID_PAGE_SIZE } from '@constants'
 import usePage from '@hooks/usePage'
 // material-ui deps
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
-import { GridRenderCellParams, GridColDef } from '@mui/x-data-grid'
+import { makeStyles } from 'tss-react/mui'
+import {
+  GridRenderCellParams,
+  GridCellParams,
+  GridColDef,
+} from '@mui/x-data-grid'
 // api
 import { authorizationService } from '@service'
 import {
@@ -19,24 +22,22 @@ import {
 import { Page, rownum } from '@utils'
 import { AxiosError } from 'axios'
 import { NextPage } from 'next'
-import { useTranslation } from 'next-i18next/pages'
 import { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
 import { useRouter } from 'next/router'
 import React, { useCallback, useMemo } from 'react'
 // 상태관리 recoil
-import { useRecoilValue, useSetRecoilState } from 'recoil'
+import { useAtomValue, useSetAtom } from 'jotai'
 
 // material-ui style
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      '& .MuiOutlinedInput-input': {
-        padding: theme.spacing(1),
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    '& .MuiOutlinedInput-input': {
+      padding: theme.spacing(1),
     },
-  }),
-)
+  },
+}))
 
 // 그리드 컬럼 정의
 type ColumnsType = (
@@ -59,10 +60,10 @@ const getColumns: ColumnsType = (
     align: 'center',
     width: 80,
     sortable: false,
-    valueGetter: (value, row, column, apiRef) =>
+    renderCell: (params: GridRenderCellParams) =>
       rownum(
         data,
-        apiRef.current.getRowIndexRelativeToVisibleRows(row.id),
+        params.api.getRowIndexRelativeToVisibleRows(params.id),
         'asc',
       ),
   },
@@ -105,7 +106,7 @@ const getColumns: ColumnsType = (
     align: 'center',
     width: 150,
     sortable: false,
-    renderCell: function renderCellButtons(params: GridRenderCellParams) {
+    renderCell: function renderCellButtons(params: GridCellParams) {
       return (
         <GridButtons
           id={params.row.authorizationNo as string}
@@ -123,12 +124,12 @@ const conditionKey = 'authorization'
 const Authorization: NextPage<any> = () => {
   // props 및 전역변수
   // const { id } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const route = useRouter()
   const { t } = useTranslation()
 
   // 버튼 component 상태 전이
-  const setSuccessSnackBar = useSetRecoilState(detailButtonsSnackAtom)
+  const setSuccessSnackBar = useSetAtom(detailButtonsSnackAtom)
 
   // 조회조건 select items
   const searchTypes: IKeywordType[] = [
@@ -150,8 +151,8 @@ const Authorization: NextPage<any> = () => {
    * 상태관리 필요한 훅
    */
   // 조회조건 상태관리
-  const keywordState = useRecoilValue(conditionAtom(conditionKey))
-  const setErrorState = useSetRecoilState(errorStateSelector)
+  const keywordState = useAtomValue(conditionAtom(conditionKey))
+  const setErrorState = useSetAtom(errorStateSelector)
 
   // 현 페이지내 필요한 hook
   const { page, setPageValue } = usePage(conditionKey)
@@ -237,17 +238,15 @@ const Authorization: NextPage<any> = () => {
         conditionKey={conditionKey}
       />
       <CustomDataGrid
+        page={page}
         classes={classes}
         rows={data?.content}
         columns={columns}
         rowCount={data?.totalElements}
         paginationMode="server"
+        pageSize={GRID_PAGE_SIZE}
+        onPageChange={handlePageChange}
         getRowId={r => r.authorizationNo}
-        paginationModel={{
-          page: page,
-          pageSize: GRID_PAGE_SIZE,
-        }}
-        onPaginationModelChange={model => handlePageChange(model.page)}
       />
     </div>
   )

@@ -14,8 +14,7 @@ import MenuItem from '@mui/material/MenuItem'
 import Paper from '@mui/material/Paper'
 import Select from '@mui/material/Select'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Typography from '@mui/material/Typography'
 import AddIcon from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/Delete'
@@ -42,27 +41,25 @@ import { GetServerSideProps } from 'next'
 import { useSnackbar } from 'notistack'
 import React, { createContext, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useRecoilState, useRecoilValue, useSetRecoilState } from 'recoil'
+import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-    },
-    paper: {
-      padding: theme.spacing(2),
-      background: theme.palette.background.default,
-    },
-    buttons: {
-      marginTop: theme.spacing(1),
-      marginBottom: theme.spacing(1),
-    },
-    info: {
-      minHeight: 350,
-      background: theme.palette.background.paper,
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+  },
+  paper: {
+    padding: theme.spacing(2),
+    background: theme.palette.background.default,
+  },
+  buttons: {
+    marginTop: theme.spacing(1),
+    marginBottom: theme.spacing(1),
+  },
+  info: {
+    minHeight: 350,
+    background: theme.palette.background.paper,
+  },
+}))
 
 export interface MenuProps {
   sites: ISite[]
@@ -95,14 +92,14 @@ export const MenuFormContext = createContext<{
 })
 
 const Menu = ({ sites, menuTypes }: MenuProps) => {
-  const classes = useStyles()
+  const { classes } = useStyles()
 
   const { t } = useTranslation()
 
   const { enqueueSnackbar } = useSnackbar()
 
-  const keywordState = useRecoilValue(conditionAtom(conditionKey))
-  const setErrorState = useSetRecoilState(errorStateSelector)
+  const keywordState = useAtomValue(conditionAtom(conditionKey))
+  const setErrorState = useSetAtom(errorStateSelector)
 
   const [menuFormData, setMenuFormData] = useState<IMenuInfoForm>(undefined)
   const setMenuFormDataHandler = (data: IMenuInfoForm) => {
@@ -112,13 +109,11 @@ const Menu = ({ sites, menuTypes }: MenuProps) => {
   const [siteState, setSiteState] = useState<number>(
     +keywordState?.siteId || sites[0]?.id,
   )
-  const setExpanded = useSetRecoilState(draggableTreeExpandedAtom)
-  const [treeSelected, setTreeSelected] = useRecoilState(
-    draggableTreeSelectedAtom,
-  )
-  const [treeChangeName, setTreeChangeName] = useRecoilState(treeChangeNameAtom)
+  const setExpanded = useSetAtom(draggableTreeExpandedAtom)
+  const [treeSelected, setTreeSelected] = useAtom(draggableTreeSelectedAtom)
+  const [treeChangeName, setTreeChangeName] = useAtom(treeChangeNameAtom)
 
-  const setSuccessSnackBar = useSetRecoilState(detailButtonsSnackAtom)
+  const setSuccessSnackBar = useSetAtom(detailButtonsSnackAtom)
 
   const [customAlertState, setCustomAlertState] = useState<ICustomAlertState>({
     open: false,

@@ -1,5 +1,5 @@
 # admin
-FROM node:22-alpine
+FROM node:24-alpine
 
 ENV APP_HOME=/usr/app/
 RUN mkdir -p ${APP_HOME}

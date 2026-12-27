@@ -8,8 +8,7 @@ import Box from '@mui/material/Box'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Grid from '@mui/material/Grid'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import {
@@ -27,56 +26,54 @@ import { detailButtonsSnackAtom, errorStateSelector } from '@stores'
 import { format } from '@utils'
 import { AxiosError } from 'axios'
 import { GetServerSideProps } from 'next'
-import { useTranslation } from 'next-i18next/pages'
+import { useTranslation } from 'react-i18next'
 import { useRouter } from 'next/router'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Controller, FormProvider, useForm } from 'react-hook-form'
-import { useSetRecoilState } from 'recoil'
+import { useSetAtom } from 'jotai'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      marginTop: theme.spacing(1),
-      '& .MuiOutlinedInput-input': {
-        padding: theme.spacing(2),
-      },
-    },
-    switchBox: {
-      padding: theme.spacing(1, 0),
-    },
-    switch: {
-      paddingTop: theme.spacing(1),
-      paddingBottom: theme.spacing(1),
-      paddingLeft: theme.spacing(2),
-      paddingRight: theme.spacing(2),
-    },
-    buttonContainer: {
-      display: 'flex',
-      margin: theme.spacing(1),
-      justifyContent: 'center',
-      '& .MuiButton-root': {
-        margin: theme.spacing(1),
-      },
-    },
-    backdrop: {
-      zIndex: theme.zIndex.drawer + 1,
-      color: '#fff',
-    },
-    labelMultiline: {
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    marginTop: theme.spacing(1),
+    '& .MuiOutlinedInput-input': {
       padding: theme.spacing(2),
-      textAlign: 'center',
-      backgroundColor: theme.palette.background.default,
-      height: '100%',
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
     },
-    upload: {
-      padding: theme.spacing(2, 2, 0, 2),
+  },
+  switchBox: {
+    padding: theme.spacing(1, 0),
+  },
+  switch: {
+    paddingTop: theme.spacing(1),
+    paddingBottom: theme.spacing(1),
+    paddingLeft: theme.spacing(2),
+    paddingRight: theme.spacing(2),
+  },
+  buttonContainer: {
+    display: 'flex',
+    margin: theme.spacing(1),
+    justifyContent: 'center',
+    '& .MuiButton-root': {
+      margin: theme.spacing(1),
     },
-  }),
-)
+  },
+  backdrop: {
+    zIndex: theme.zIndex.drawer + 1,
+    color: '#fff',
+  },
+  labelMultiline: {
+    padding: theme.spacing(2),
+    textAlign: 'center',
+    backgroundColor: theme.palette.background.default,
+    height: '100%',
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  upload: {
+    padding: theme.spacing(2, 2, 0, 2),
+  },
+}))
 
 interface IPostsFormInput {
   postsTitle: string
@@ -93,16 +90,16 @@ export interface IPostsItemsProps {
 }
 
 const PostsItem = ({ boardNo, postsNo, board, initData }: IPostsItemsProps) => {
-  const classes = useStyles()
+  const { classes } = useStyles()
   const route = useRouter()
   const { t } = useTranslation()
 
   // 버튼 component 상태 전이
-  const setSuccessSnackBar = useSetRecoilState(detailButtonsSnackAtom)
+  const setSuccessSnackBar = useSetAtom(detailButtonsSnackAtom)
 
   // 상태관리 hook
-  const setErrorState = useSetRecoilState(errorStateSelector)
-  const uploadRef = useRef<UploadType>()
+  const setErrorState = useSetAtom(errorStateSelector)
+  const uploadRef = useRef<UploadType>(null)
 
   const [attachData, setAttachData] = useState<
     IAttachmentResponse[] | undefined
@@ -311,7 +308,11 @@ const PostsItem = ({ boardNo, postsNo, board, initData }: IPostsItemsProps) => {
               sm: 12,
             }}
           >
-            <Box boxShadow={1}>
+            <Box
+              sx={{
+                boxShadow: 1,
+              }}
+            >
               <Controller
                 name="postsTitle"
                 render={({ field }) => (
@@ -320,7 +321,6 @@ const PostsItem = ({ boardNo, postsNo, board, initData }: IPostsItemsProps) => {
                     label={t('posts.posts_title')}
                     name="postsTitle"
                     required
-                    inputProps={{ maxLength: 100 }}
                     id="outlined-full-width"
                     placeholder={format(t('msg.placeholder.format'), [
                       t('posts.posts_title'),
@@ -328,6 +328,9 @@ const PostsItem = ({ boardNo, postsNo, board, initData }: IPostsItemsProps) => {
                     fullWidth
                     variant="outlined"
                     {...field}
+                    slotProps={{
+                      htmlInput: { maxLength: 100 },
+                    }}
                   />
                 )}
                 control={control}
@@ -348,7 +351,12 @@ const PostsItem = ({ boardNo, postsNo, board, initData }: IPostsItemsProps) => {
               sm: 12,
             }}
           >
-            <Box boxShadow={1} className={classes.switchBox}>
+            <Box
+              className={classes.switchBox}
+              sx={{
+                boxShadow: 1,
+              }}
+            >
               <FormControlLabel
                 label={t('posts.notice_at')}
                 labelPlacement="start"
@@ -358,10 +366,14 @@ const PostsItem = ({ boardNo, postsNo, board, initData }: IPostsItemsProps) => {
                     control={control}
                     render={({ field: { onChange, ref, value } }) => (
                       <Switch
-                        inputProps={{ 'aria-label': 'secondary checkbox' }}
                         onChange={onChange}
-                        inputRef={ref}
                         checked={value}
+                        slotProps={{
+                          input: {
+                            'aria-label': 'secondary checkbox',
+                            ref: ref,
+                          },
+                        }}
                       />
                     )}
                   />
@@ -379,7 +391,11 @@ const PostsItem = ({ boardNo, postsNo, board, initData }: IPostsItemsProps) => {
               <Editor contents={postsContent} setContents={setPostsContent} />
             )}
             {!board.editorUseAt && (
-              <Box boxShadow={1}>
+              <Box
+                sx={{
+                  boxShadow: 1,
+                }}
+              >
                 <Controller
                   name="postsContent"
                   control={control}
@@ -424,7 +440,11 @@ const PostsItem = ({ boardNo, postsNo, board, initData }: IPostsItemsProps) => {
                 />
               )}
               {!board.editorUseAt && (
-                <Box boxShadow={1}>
+                <Box
+                  sx={{
+                    boxShadow: 1,
+                  }}
+                >
                   <Controller
                     name="postsAnswerContent"
                     control={control}
@@ -455,7 +475,11 @@ const PostsItem = ({ boardNo, postsNo, board, initData }: IPostsItemsProps) => {
                 sm: 12,
               }}
             >
-              <Box boxShadow={1}>
+              <Box
+                sx={{
+                  boxShadow: 1,
+                }}
+              >
                 <Upload
                   ref={uploadRef}
                   multi

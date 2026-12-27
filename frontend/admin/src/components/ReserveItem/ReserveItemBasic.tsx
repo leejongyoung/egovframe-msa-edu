@@ -16,8 +16,7 @@ import Grid from '@mui/material/Grid'
 import IconButton from '@mui/material/IconButton'
 import MenuItem from '@mui/material/MenuItem'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Switch from '@mui/material/Switch'
 import Typography from '@mui/material/Typography'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
@@ -27,32 +26,30 @@ import { Controller, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { ReserveItemMethod } from './ReserveItemMethod'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      marginBottom: theme.spacing(2),
-    },
-    header: {
-      justifyContent: 'space-between',
-    },
-    help: {
-      marginLeft: theme.spacing(2),
-    },
-    container: {
-      display: 'flex',
-      flexDirection: 'column',
-    },
-    switch: {
-      width: '100%',
-      justifyContent: 'start',
-      border: '1px solid rgba(0, 0, 0, 0.23)',
-      borderRadius: theme.spacing(0.5),
-      padding: theme.spacing(1),
-      margin: theme.spacing(1, 0),
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    marginBottom: theme.spacing(2),
+  },
+  header: {
+    justifyContent: 'space-between',
+  },
+  help: {
+    marginLeft: theme.spacing(2),
+  },
+  container: {
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  switch: {
+    width: '100%',
+    justifyContent: 'start',
+    border: '1px solid rgba(0, 0, 0, 0.23)',
+    borderRadius: theme.spacing(0.5),
+    padding: theme.spacing(1),
+    margin: theme.spacing(1, 0),
+  },
+}))
 
 export interface ReserveItemBasicProps extends ReserveItemFormProps {
   data: IReserveItem
@@ -95,7 +92,7 @@ const ReserveItemBasic = (props: ReserveItemBasicProps) => {
     reserveMeans,
     selectionMeans,
   } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState<boolean>(true)
   const [errorText, setErrorText] = useState<string | undefined>(undefined)
@@ -145,8 +142,10 @@ const ReserveItemBasic = (props: ReserveItemBasicProps) => {
           <CardHeader
             title={`${t('common.basic')} ${t('common.information')}`}
             subheader={errorText && errorText}
-            subheaderTypographyProps={{
-              color: 'error',
+            slotProps={{
+              subheader: {
+                color: 'error',
+              },
             }}
           />
 
@@ -288,8 +287,10 @@ const ReserveItemBasic = (props: ReserveItemBasicProps) => {
                 <Grid
                   component="label"
                   container
-                  alignItems="center"
                   spacing={1}
+                  sx={{
+                    alignItems: 'center',
+                  }}
                 >
                   <Grid>{t('common.free')}</Grid>
                   <Grid>
@@ -299,10 +300,14 @@ const ReserveItemBasic = (props: ReserveItemBasicProps) => {
                       defaultValue={false}
                       render={({ field: { onChange, ref, value } }) => (
                         <Switch
-                          inputProps={{ 'aria-label': 'secondary checkbox' }}
                           onChange={onChange}
-                          inputRef={ref}
                           checked={value}
+                          slotProps={{
+                            input: {
+                              'aria-label': 'secondary checkbox',
+                              ref: ref,
+                            },
+                          }}
                         />
                       )}
                     />

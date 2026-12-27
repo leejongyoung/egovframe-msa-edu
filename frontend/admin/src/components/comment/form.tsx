@@ -1,10 +1,9 @@
 import React, { useState } from 'react'
 import { Controller, FormProvider, useForm } from 'react-hook-form'
-import { useTranslation } from 'next-i18next/pages'
+import { useTranslation } from 'react-i18next'
 
 import { Theme, useTheme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Box from '@mui/material/Box'
 import TextField from '@mui/material/TextField'
 import Button from '@mui/material/Button'
@@ -14,27 +13,25 @@ import { IComment } from '@service'
 import { format } from '@utils'
 import CustomAlert from '@components/CustomAlert'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    commentCreator: {
-      padding: theme.spacing(1, 1, 1, 0),
-      fontWeight: 500,
-    },
-    commentContent: {
-      padding: theme.spacing(0),
-    },
-    commentContentInput: {
-      padding: '0 !important',
-    },
-    commentButtons: {
-      margin: theme.spacing(1, 0, 0, 0),
-      padding: theme.spacing(0),
-    },
-    ml1: {
-      marginLeft: theme.spacing(1),
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  commentCreator: {
+    padding: theme.spacing(1, 1, 1, 0),
+    fontWeight: 500,
+  },
+  commentContent: {
+    padding: theme.spacing(0),
+  },
+  commentContentInput: {
+    padding: '0 !important',
+  },
+  commentButtons: {
+    margin: theme.spacing(1, 0, 0, 0),
+    padding: theme.spacing(0),
+  },
+  ml1: {
+    marginLeft: theme.spacing(1),
+  },
+}))
 
 export interface ICommentFormProps {
   boardNo: number
@@ -64,7 +61,7 @@ const CommentForm: React.FC<ICommentFormProps> = ({
   handleCommentSave,
   handleCommentCancel,
 }) => {
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { user } = useUser()
   const { t } = useTranslation()
   const theme = useTheme()
@@ -152,10 +149,6 @@ const CommentForm: React.FC<ICommentFormProps> = ({
               className={classes.commentContent}
               multiline
               minRows={1}
-              inputProps={{
-                maxLength: 2000,
-                className: classes.commentContentInput,
-              }}
               id="outlined-full-width"
               placeholder={format(t('msg.placeholder.format'), [
                 t('comment.comment_content'),
@@ -163,15 +156,23 @@ const CommentForm: React.FC<ICommentFormProps> = ({
               fullWidth
               variant="outlined"
               {...field}
+              slotProps={{
+                htmlInput: {
+                  maxLength: 2000,
+                  className: classes.commentContentInput,
+                },
+              }}
             />
           )}
         />
         <Box
           className={classes.commentButtons}
-          display="flex"
-          justifyContent="flex-end"
-          m={1}
-          p={1}
+          sx={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            m: 1,
+            p: 1,
+          }}
         >
           <Button
             variant="contained"

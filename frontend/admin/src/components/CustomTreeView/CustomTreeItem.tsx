@@ -2,25 +2,22 @@ import { useTreeItemStyles } from '@components/DraggableTreeMenu/DraaggableTreeM
 import Checkbox from '@mui/material/Checkbox'
 import Icon from '@mui/material/Icon'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Typography from '@mui/material/Typography'
 import { TreeItem, TreeItemProps } from '@mui/x-tree-view/TreeItem'
 import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      color: theme.palette.text.secondary,
-      '&:hover': {
-        backgroundColor: theme.palette.action.hover,
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    color: theme.palette.text.secondary,
+    '&:hover': {
+      backgroundColor: theme.palette.action.hover,
     },
-    checked: {
-      padding: theme.spacing(0.5),
-    },
-  }),
-)
+  },
+  checked: {
+    padding: theme.spacing(0.5),
+  },
+}))
 
 interface CustomTreeItemProps extends TreeItemProps {
   node: any
@@ -30,8 +27,8 @@ interface CustomTreeItemProps extends TreeItemProps {
 
 const CustomTreeItem = (props: CustomTreeItemProps) => {
   const { node, isChecked, handleChecked, ...rest } = props
-  const classes = useStyles()
-  const itemClasses = useTreeItemStyles()
+  const { classes } = useStyles()
+  const { classes: itemClasses } = useTreeItemStyles()
 
   const { i18n } = useTranslation()
 
@@ -43,7 +40,7 @@ const CustomTreeItem = (props: CustomTreeItemProps) => {
     }
   }, [node])
 
-  const handleLabelClick = (event: React.MouseEvent<HTMLInputElement>) => {
+  const handleLabelClick = (event: React.MouseEvent<HTMLDivElement>) => {
     event.preventDefault()
     handleChecked(node, !checked)
   }
@@ -52,10 +49,10 @@ const CustomTreeItem = (props: CustomTreeItemProps) => {
     <TreeItem
       label={
         <div
+          onClick={handleLabelClick}
           className={`${itemClasses.labelRoot} ${
             checked ? itemClasses.selected : ''
           }`}
-          onClick={handleLabelClick}
         >
           {isChecked && (
             <Checkbox
@@ -63,7 +60,9 @@ const CustomTreeItem = (props: CustomTreeItemProps) => {
               checked={checked}
               color="primary"
               size="small"
-              inputProps={{ 'aria-label': 'primary checkbox' }}
+              slotProps={{
+                input: { 'aria-label': 'primary checkbox' },
+              }}
             />
           )}
           <Icon fontSize="small" className={itemClasses.labelIcon}>

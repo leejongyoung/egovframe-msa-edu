@@ -5,18 +5,15 @@ import { useTranslation } from 'react-i18next'
 import Alert, { AlertProps } from '@mui/material/Alert'
 import { Theme } from '@mui/material/styles'
 
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 
 import { format } from '@utils'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      padding: `0px ${theme.spacing(1)}`,
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    padding: `0px ${theme.spacing(1)}`,
+  },
+}))
 
 export interface ValidaltionAlertProps extends AlertProps {
   message?: string
@@ -57,8 +54,11 @@ const validMessages = {
 }
 
 const ValidationAlert = (props: ValidaltionAlertProps) => {
-  const { message, fieldError, target, label, ...rest } = props
-  const classes = useStyles()
+  // fieldError 는 DOM(Alert) 으로 전달되지 않도록 rest 에서 분리한다
+  const { message, target, label, fieldError: error, ...rest } = props
+  // 중첩 필드 오류(Merge<FieldError, ...>)도 message/type 은 동일하게 사용한다
+  const fieldError = error as FieldError
+  const { classes } = useStyles()
   const { t } = useTranslation()
   const [validMessage, setValidMessage] = useState<string>('')
 
@@ -73,7 +73,7 @@ const ValidationAlert = (props: ValidaltionAlertProps) => {
       return
     }
 
-    const valid = validMessages[String(fieldError.type)]
+    const valid = validMessages[fieldError.type]
     if (valid.isFormat) {
       setValidMessage(format(t(valid.code), target))
       return

@@ -4,12 +4,14 @@ on:
   push:
     branches:
       - main
+      - "5.1.x"
     paths:
       - 'frontend/**'
       - '.github/workflows/build-frontend.yml'
   pull_request:
     branches:
       - main
+      - "5.1.x"
     paths:
       - 'frontend/**'
       - '.github/workflows/build-frontend.yml'
@@ -30,10 +32,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up Node.js 22
+      - name: Set up Node.js 24
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
           cache-dependency-path: frontend/${{ matrix.app }}/package-lock.json
 
@@ -41,8 +43,4 @@ jobs:
         run: cd frontend/${{ matrix.app }} && npm ci
 
       - name: Build ${{ matrix.app }}
-        # Next.js 11 의 webpack 이 MD4 해시를 쓰는데 OpenSSL 3(Node 17+)에는 없다.
-        # 두 앱의 package.json engines 와 Dockerfile 은 node 14.8.0 을 선언한다.
-        env:
-          NODE_OPTIONS: --openssl-legacy-provider
-        run: cd frontend/${{ matrix.app }} && npm run build --if-present
+        run: cd frontend/${{ matrix.app }} && npm run build

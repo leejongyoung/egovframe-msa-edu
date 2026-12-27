@@ -15,8 +15,7 @@ import Grid from '@mui/material/Grid'
 import IconButton from '@mui/material/IconButton'
 import Paper from '@mui/material/Paper'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import ExpandLessIcon from '@mui/icons-material/ExpandLess'
@@ -25,33 +24,31 @@ import { IAttachmentResponse, IReserve } from '@service'
 import React, { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      marginBottom: theme.spacing(2),
-      '& .MuiInputLabel-outlined': {
-        zIndex: 0,
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    marginBottom: theme.spacing(2),
+    '& .MuiInputLabel-outlined': {
+      zIndex: 0,
     },
-    header: {
-      justifyContent: 'space-between',
-    },
-    container: {
-      display: 'flex',
-      flexDirection: 'column',
-    },
-    attach: {
-      borderRadius: theme.spacing(0.5),
-      marginTop: theme.spacing(1),
-    },
-    label: {
-      padding: theme.spacing(1),
-      textAlign: 'center',
-      backgroundColor: theme.palette.background.default,
-    },
-  }),
-)
+  },
+  header: {
+    justifyContent: 'space-between',
+  },
+  container: {
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  attach: {
+    borderRadius: theme.spacing(0.5),
+    marginTop: theme.spacing(1),
+  },
+  label: {
+    padding: theme.spacing(1),
+    textAlign: 'center',
+    backgroundColor: theme.palette.background.default,
+  },
+}))
 
 interface ReserveInfoViewProps {
   data: IReserve
@@ -66,7 +63,7 @@ const ReserveInfoView = ({
   handleList,
   handleButtons,
 }: ReserveInfoViewProps) => {
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { t } = useTranslation()
 
   const [reason, setReason] = useState<string>('')

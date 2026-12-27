@@ -7,8 +7,7 @@ import Divider from '@mui/material/Divider'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Grid from '@mui/material/Grid'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import { CodeSavePayload, codeService } from '@service'
@@ -19,24 +18,22 @@ import { useRouter } from 'next/router'
 import React from 'react'
 import { Controller, FormProvider, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { useSetRecoilState } from 'recoil'
+import { useSetAtom } from 'jotai'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-    },
-    content: {
-      padding: `${theme.spacing(1)} ${theme.spacing(2)}`,
-    },
-    switch: {
-      paddingTop: theme.spacing(1),
-      paddingBottom: theme.spacing(1),
-      paddingLeft: theme.spacing(2),
-      paddingRight: theme.spacing(2),
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+  },
+  content: {
+    padding: `${theme.spacing(1)} ${theme.spacing(2)}`,
+  },
+  switch: {
+    paddingTop: theme.spacing(1),
+    paddingBottom: theme.spacing(1),
+    paddingLeft: theme.spacing(2),
+    paddingRight: theme.spacing(2),
+  },
+}))
 
 interface ICodeFormInput {
   codeId: string
@@ -52,12 +49,12 @@ export interface ICodeItemsProps {
 }
 
 const CodeItem = ({ id, initData }: ICodeItemsProps) => {
-  const classes = useStyles()
+  const { classes } = useStyles()
   const route = useRouter()
   const { t } = useTranslation()
 
   //상태관리 hook
-  const setErrorState = useSetRecoilState(errorStateSelector)
+  const setErrorState = useSetAtom(errorStateSelector)
 
   //form hook
   const methods = useForm<ICodeFormInput>({
@@ -79,7 +76,7 @@ const CodeItem = ({ id, initData }: ICodeItemsProps) => {
   const disabled = id !== '-1'
 
   // <목록, 저장> 버튼 component 상태 전이
-  const setSuccessSnackBar = useSetRecoilState(detailButtonsSnackAtom)
+  const setSuccessSnackBar = useSetAtom(detailButtonsSnackAtom)
 
   const successCallback = () => {
     setSuccessSnackBar('success')
@@ -240,10 +237,14 @@ const CodeItem = ({ id, initData }: ICodeItemsProps) => {
                       rules={{ required: false, maxLength: 3 }}
                       render={({ field: { onChange, ref, value } }) => (
                         <Switch
-                          inputProps={{ 'aria-label': 'secondary checkbox' }}
                           onChange={onChange}
-                          inputRef={ref}
                           checked={value}
+                          slotProps={{
+                            input: {
+                              'aria-label': 'secondary checkbox',
+                              ref: ref,
+                            },
+                          }}
                         />
                       )}
                     />

@@ -140,7 +140,7 @@ export const reserveService = {
         locationId,
         categoryId,
       ],
-      ([url]: [string, ...unknown[]]) =>
+      ([url]) =>
         common.fetcher(url, {
           keywordType,
           keyword,
@@ -196,7 +196,7 @@ export const reserveService = {
         locationId,
         categoryId,
       ],
-      ([url]: [string, ...unknown[]]) =>
+      ([url]) =>
         common.fetcher(url, {
           keywordType,
           keyword,

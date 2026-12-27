@@ -1,13 +1,15 @@
 package org.egovframe.cloud.reserverequestservice.api;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 import org.egovframe.cloud.common.exception.EntityNotFoundException;
+import org.egovframe.cloud.reserverequestservice.ReserveRequestServiceApplication;
 import org.egovframe.cloud.reserverequestservice.service.ReserveService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,26 +23,29 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import reactor.core.publisher.Mono;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+@SpringBootTest(classes = ReserveRequestServiceApplication.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.main.web-application-type=reactive",
         "spring.cloud.config.enabled=false", "spring.cloud.discovery.enabled=false",
         "eureka.client.enabled=false", "spring.cloud.bus.enabled=false",
         "spring.cloud.stream.function.autodetect=false", "spring.cloud.function.definition=",
         "spring.rabbitmq.listener.simple.auto-startup=false",
         "spring.r2dbc.url=r2dbc:h2:mem:///advicerequest;DB_CLOSE_DELAY=-1",
-        "messages.directory=classpath:/messages", "token.secret=synthetic-advice-test-only",
+        "messages.directory=build/messages", "token.secret=synthetic-advice-test-only",
         "management.tracing.enabled=false", "spring.sql.init.mode=never"
 })
 class ReactiveErrorResponseTest {
 
-    // ClientInput 검증(필수 4개 필드)을 통과해야 서비스까지 도달해 서비스 예외가 advice 로 변환되는지 검증할 수 있다.
-    private static final String VALID_CLIENT_BODY = """
-            {"reserveItemId":101,"reservePurposeContent":"meeting",
-             "userContactNo":"010-0000-0000","userEmail":"owner@example.com"}
-            """;
+    // ReserveSaveRequestDto.ClientInput 검증(#317)을 통과하는 최소 입력. 서비스 단계의 오류 응답을 확인하기 위해 쓴다.
+    private static final String VALID_CLIENT_INPUT = "{\"reserveItemId\":1,\"reservePurposeContent\":\"synthetic\","
+            + "\"userContactNo\":\"010-0000-0000\",\"userEmail\":\"advice@example.com\"}";
 
     @Autowired
     private WebTestClient client;
+
+    // MessageListenerContainerFactory 가 요구하는 RabbitMQ 연결은 이 응답 규격 테스트와 무관하므로 목으로 둔다.
+    @MockitoBean
+    private org.springframework.amqp.rabbit.connection.ConnectionFactory rabbitConnectionFactory;
 
     @MockitoBean
     private ReserveService reserveService;
@@ -60,7 +65,7 @@ class ReactiveErrorResponseTest {
                 .thenReturn(Mono.error(new EntityNotFoundException("missing-synthetic")));
 
         client.post().uri("/api/v1/requests/evaluates").contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(VALID_CLIENT_BODY).exchange()
+                .bodyValue(VALID_CLIENT_INPUT).exchange()
                 .expectStatus().isBadRequest().expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_JSON)
                 .expectBody().jsonPath("$.status").isEqualTo(400).jsonPath("$.code").isEqualTo("E003")
                 .jsonPath("$.timestamp").exists().jsonPath("$.errors").isEmpty();
@@ -72,7 +77,7 @@ class ReactiveErrorResponseTest {
                 .thenReturn(Mono.error(new IllegalStateException("synthetic failure")));
 
         client.post().uri("/api/v1/requests/evaluates").contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(VALID_CLIENT_BODY).exchange()
+                .bodyValue(VALID_CLIENT_INPUT).exchange()
                 .expectStatus().is5xxServerError().expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_JSON)
                 .expectBody().jsonPath("$.status").isEqualTo(500).jsonPath("$.code").isEqualTo("E999")
                 .jsonPath("$.errors").isEmpty();
@@ -82,9 +87,24 @@ class ReactiveErrorResponseTest {
     void requestWithoutTokenIsRejectedBySecurityBeforeReachingService() {
         client.mutate().defaultHeaders(h -> h.remove("Authorization")).build()
                 .post().uri("/api/v1/requests/evaluates").contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(VALID_CLIENT_BODY).exchange()
+                .bodyValue(VALID_CLIENT_INPUT).exchange()
                 .expectStatus().isUnauthorized();
-        verifyNoInteractions(reserveService);
+        verify(reserveService, never()).create(any());
+    }
+
+    @Test
+    void forgedTokenIsRejectedWithoutCallingService() throws Exception {
+        byte[] otherKey = MessageDigest.getInstance("SHA-256")
+                .digest("another-secret".getBytes(StandardCharsets.UTF_8));
+        String forged = Jwts.builder().subject("advice-test-user").claim("authorities", "ROLE_ADMIN")
+                .signWith(Keys.hmacShaKeyFor(otherKey)).compact();
+
+        // 기본 헤더의 유효 토큰을 지우고 위조 토큰만 보낸다.
+        WebTestClient forgedClient = client.mutate().defaultHeaders(h -> h.remove("Authorization")).build();
+        forgedClient.post().uri("/api/v1/requests/evaluates").header("Authorization", "Bearer " + forged)
+                .contentType(MediaType.APPLICATION_JSON).bodyValue(VALID_CLIENT_INPUT).exchange()
+                .expectStatus().isUnauthorized();
+        verify(reserveService, never()).create(any());
     }
 
     @Test

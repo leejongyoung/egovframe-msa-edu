@@ -5,9 +5,8 @@ import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogContentText from '@mui/material/DialogContentText'
 import DialogTitle from '@mui/material/DialogTitle'
-import { Theme } from '@mui/material/styles';
-import createStyles from '@mui/styles/createStyles';
-import makeStyles from '@mui/styles/makeStyles';
+import { Theme } from '@mui/material/styles'
+import { makeStyles } from 'tss-react/mui'
 import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined'
 import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
@@ -16,16 +15,14 @@ import { AlertColor } from '@mui/material/Alert'
 import React, { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    icon: {
-      position: 'relative',
-      top: '0.11em',
-      width: theme.typography.h5.fontSize,
-      height: theme.typography.h5.fontSize,
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  icon: {
+    position: 'relative',
+    top: '0.11em',
+    width: theme.typography.h5.fontSize,
+    height: theme.typography.h5.fontSize,
+  },
+}))
 
 export interface CustomAlertPrpps extends DialogProps {
   title?: string
@@ -48,7 +45,7 @@ const CustomAlert = (props: CustomAlertPrpps) => {
     ...rest
   } = props
 
-  const classes = useStyles()
+  const { classes } = useStyles()
 
   const { t } = useTranslation()
 
@@ -106,7 +103,7 @@ const CustomAlert = (props: CustomAlertPrpps) => {
         </Button>
       </DialogActions>
     </Dialog>
-  );
+  )
 }
 
 export default CustomAlert

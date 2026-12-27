@@ -5,21 +5,18 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import IconButton from '@mui/material/IconButton'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import CloseIcon from '@mui/icons-material/Close'
 import React from 'react'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    close: {
-      position: 'absolute',
-      color: theme.palette.grey[500],
-      right: theme.spacing(1),
-      top: theme.spacing(1),
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  close: {
+    position: 'absolute',
+    color: theme.palette.grey[500],
+    right: theme.spacing(1),
+    top: theme.spacing(1),
+  },
+}))
 
 /**
  * 기존의 페이지를 팝업창으로 호출할 경우 사용
@@ -41,7 +38,7 @@ export interface DialogPopupProps extends DialogProps {
 
 const DialogPopup = (props: DialogPopupProps) => {
   const { id, children, handleClose, title, action, ...rest } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
 
   return (
     <Dialog

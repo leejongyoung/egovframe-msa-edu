@@ -1,5 +1,5 @@
 import React, { useContext, useMemo, useRef } from 'react'
-import { useTranslation } from 'next-i18next/pages'
+import { useTranslation } from 'react-i18next'
 import { useRouter } from 'next/router'
 import { Controller, useForm } from 'react-hook-form'
 import AttachList from '@components/AttachList'
@@ -15,7 +15,7 @@ import { DLWrapper } from '@components/WriteDLFields'
 import { EDITOR_MAX_LENGTH } from '@constants'
 import { getTextLength } from '@utils'
 import { userAtom } from '@stores'
-import { useRecoilValue } from 'recoil'
+import { useAtomValue } from 'jotai'
 import { EditFormProps } from '.'
 
 type QnAEditFormProps = EditFormProps
@@ -23,7 +23,7 @@ type QnAEditFormProps = EditFormProps
 const QnAEditForm = (props: QnAEditFormProps) => {
   const router = useRouter()
 
-  const uploadRef = useRef<UploadType>()
+  const uploadRef = useRef<UploadType>(null)
   const { post, board, attachList, setPostDataHandler, setAttachListHandler } =
     useContext(BoardFormContext)
 
@@ -35,7 +35,7 @@ const QnAEditForm = (props: QnAEditFormProps) => {
   } = useForm<IPostsForm>()
 
   const { t, i18n } = useTranslation()
-  const user = useRecoilValue(userAtom)
+  const user = useAtomValue(userAtom)
 
   const handleFormSubmit = (data: IPostsForm) => {
     setPostDataHandler(data)

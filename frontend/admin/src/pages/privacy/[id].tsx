@@ -6,8 +6,7 @@ import Box from '@mui/material/Box'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Grid from '@mui/material/Grid'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import { PrivacySavePayload, privacyService } from '@service'
@@ -15,44 +14,42 @@ import { detailButtonsSnackAtom, errorStateSelector } from '@stores'
 import { format } from '@utils'
 import { AxiosError } from 'axios'
 import { GetServerSideProps } from 'next'
-import { useTranslation } from 'next-i18next/pages'
+import { useTranslation } from 'react-i18next'
 import { useRouter } from 'next/router'
 import React, { useState } from 'react'
 import { Controller, FormProvider, useForm } from 'react-hook-form'
-import { useSetRecoilState } from 'recoil'
+import { useSetAtom } from 'jotai'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      marginTop: theme.spacing(1),
-      '& .MuiOutlinedInput-input': {
-        padding: theme.spacing(2),
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    marginTop: theme.spacing(1),
+    '& .MuiOutlinedInput-input': {
+      padding: theme.spacing(2),
     },
-    switchBox: {
-      padding: theme.spacing(1, 0),
-    },
-    switch: {
-      paddingTop: theme.spacing(1),
-      paddingBottom: theme.spacing(1),
-      paddingLeft: theme.spacing(2),
-      paddingRight: theme.spacing(2),
-    },
-    buttonContainer: {
-      display: 'flex',
+  },
+  switchBox: {
+    padding: theme.spacing(1, 0),
+  },
+  switch: {
+    paddingTop: theme.spacing(1),
+    paddingBottom: theme.spacing(1),
+    paddingLeft: theme.spacing(2),
+    paddingRight: theme.spacing(2),
+  },
+  buttonContainer: {
+    display: 'flex',
+    margin: theme.spacing(1),
+    justifyPrivacy: 'center',
+    '& .MuiButton-root': {
       margin: theme.spacing(1),
-      justifyPrivacy: 'center',
-      '& .MuiButton-root': {
-        margin: theme.spacing(1),
-      },
     },
-    backdrop: {
-      zIndex: theme.zIndex.drawer + 1,
-      color: '#fff',
-    },
-  }),
-)
+  },
+  backdrop: {
+    zIndex: theme.zIndex.drawer + 1,
+    color: '#fff',
+  },
+}))
 
 interface IPrivacyFormInput {
   privacyTitle: string
@@ -66,15 +63,15 @@ export interface IPrivacyItemsProps {
 }
 
 const PrivacyItem = ({ privacyNo, initData }: IPrivacyItemsProps) => {
-  const classes = useStyles()
+  const { classes } = useStyles()
   const route = useRouter()
   const { t } = useTranslation()
 
   // 버튼 component 상태 전이
-  const setSuccessSnackBar = useSetRecoilState(detailButtonsSnackAtom)
+  const setSuccessSnackBar = useSetAtom(detailButtonsSnackAtom)
 
   // 상태관리 hook
-  const setErrorState = useSetRecoilState(errorStateSelector)
+  const setErrorState = useSetAtom(errorStateSelector)
 
   // alert
   const [customAlert, setCustomAlert] = useState<any>({
@@ -165,7 +162,11 @@ const PrivacyItem = ({ privacyNo, initData }: IPrivacyItemsProps) => {
                 sm: 12,
               }}
             >
-              <Box boxShadow={1}>
+              <Box
+                sx={{
+                  boxShadow: 1,
+                }}
+              >
                 <Controller
                   name="privacyTitle"
                   control={control}
@@ -176,7 +177,6 @@ const PrivacyItem = ({ privacyNo, initData }: IPrivacyItemsProps) => {
                       name="privacyTitle"
                       required
                       autoFocus
-                      inputProps={{ maxLength: 100 }}
                       id="outlined-full-width"
                       placeholder={format(t('msg.placeholder.format'), [
                         t('privacy.privacy_title'),
@@ -184,6 +184,9 @@ const PrivacyItem = ({ privacyNo, initData }: IPrivacyItemsProps) => {
                       fullWidth
                       variant="outlined"
                       {...field}
+                      slotProps={{
+                        htmlInput: { maxLength: 100 },
+                      }}
                     />
                   )}
                 />
@@ -202,7 +205,12 @@ const PrivacyItem = ({ privacyNo, initData }: IPrivacyItemsProps) => {
                 sm: 12,
               }}
             >
-              <Box boxShadow={1} className={classes.switchBox}>
+              <Box
+                className={classes.switchBox}
+                sx={{
+                  boxShadow: 1,
+                }}
+              >
                 <FormControlLabel
                   label={t('common.use_at')}
                   labelPlacement="start"
@@ -212,10 +220,14 @@ const PrivacyItem = ({ privacyNo, initData }: IPrivacyItemsProps) => {
                       control={control}
                       render={({ field: { onChange, ref, value } }) => (
                         <Switch
-                          inputProps={{ 'aria-label': 'secondary checkbox' }}
                           onChange={onChange}
-                          inputRef={ref}
                           checked={value}
+                          slotProps={{
+                            input: {
+                              'aria-label': 'secondary checkbox',
+                              ref: ref,
+                            },
+                          }}
                         />
                       )}
                     />

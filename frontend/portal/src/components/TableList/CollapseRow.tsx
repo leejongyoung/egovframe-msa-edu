@@ -5,31 +5,48 @@ import TableCell from '@mui/material/TableCell'
 import TableRow from '@mui/material/TableRow'
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp'
-import { GridRowModel, GridRowId } from '@mui/x-data-grid'
-import { CollapseColDef } from './CollapsibleTable'
+import { GridRowId, GridValidRowModel } from '@mui/x-data-grid'
+import { CollapseCellParams, CollapseColDef } from './CollapsibleTable'
 
 interface CollapseRowProps {
   columns: CollapseColDef[]
-  row: GridRowModel
+  row: GridValidRowModel
   collapseColumn: React.ReactNode
   collapseClassName?: string
   rowId?: GridRowId
 }
 
+const cellParams = (
+  column: CollapseColDef,
+  row: GridValidRowModel,
+  rowId: GridRowId,
+): CollapseCellParams => {
+  const value = row[column.field]
+  return {
+    id: row[rowId],
+    field: column.field,
+    value,
+    formattedValue: column.valueFormatter
+      ? column.valueFormatter(value, row)
+      : value,
+    row,
+  }
+}
+
 const renderCell = (
   column: CollapseColDef,
-  row: GridRowModel,
+  row: GridValidRowModel,
   rowId: GridRowId,
   rowIdx: number,
   toggleOpen: () => void,
 ) => {
-  const value = row[column.field]
-  let cell: React.ReactNode = value
+  let cell: React.ReactNode = <>{row[column.field]}</>
 
-  if (column.renderCell) {
-    cell = column.renderCell({ id: row[rowId], field: column.field, value, row })
-  } else if (column.valueFormatter) {
-    cell = column.valueFormatter(value)
+  const params = cellParams(column, row, rowId)
+  if (column.valueFormatter) {
+    cell = params.formattedValue
+  } else if (column.renderCell) {
+    cell = column.renderCell(params)
   }
 
   return (

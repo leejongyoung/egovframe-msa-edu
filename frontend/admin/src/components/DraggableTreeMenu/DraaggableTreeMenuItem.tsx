@@ -1,55 +1,52 @@
 import React, { createRef, useEffect, useState } from 'react'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
-import type { ItemId, TreeItem } from './TreeUtils'
+import { makeStyles } from 'tss-react/mui'
+import { ItemId, TreeItem } from './TreeModel'
 import IconButton from '@mui/material/IconButton'
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown'
 import ArrowRightIcon from '@mui/icons-material/ArrowRight'
 import Icon from '@mui/material/Icon'
 import Typography from '@mui/material/Typography'
-import { useRecoilState } from 'recoil'
+import { useAtom } from 'jotai'
 import { treeChangeNameAtom, draggableTreeSelectedAtom } from '@stores'
 import TextField from '@mui/material/TextField'
-import { ClassNameMap } from '@mui/styles'
 
-export const useTreeItemStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    labelRoot: {
-      display: 'flex',
-      alignItems: 'center',
-      padding: theme.spacing(0.5, 0),
-    },
-    label: {
-      display: 'flex',
-      color: theme.palette.text.secondary,
-    },
-    selected: {
-      color: '#1a73e8',
-    },
-    labelIcon: {
-      marginRight: theme.spacing(1),
-    },
-    labelText: {
-      fontWeight: 'inherit',
-      flexGrow: 1,
-      textAlign: 'initial',
-    },
-    bull: {
-      width: '1em',
-      height: '1em',
-      fontSize: '1.5rem',
-      marginRight: theme.spacing(1),
-      paddingLeft: theme.spacing(1),
-    },
-  }),
-)
+// TODO jss-to-tss-react codemod: usages of this hook outside of this file will not be converted.
+export const useTreeItemStyles = makeStyles()((theme: Theme) => ({
+  labelRoot: {
+    display: 'flex',
+    alignItems: 'center',
+    padding: theme.spacing(0.5, 0),
+  },
+  label: {
+    display: 'flex',
+    color: theme.palette.text.secondary,
+  },
+  selected: {
+    color: '#1a73e8',
+  },
+  labelIcon: {
+    marginRight: theme.spacing(1),
+  },
+  labelText: {
+    fontWeight: 'inherit',
+    flexGrow: 1,
+    textAlign: 'initial',
+  },
+  bull: {
+    width: '1em',
+    height: '1em',
+    fontSize: '1.5rem',
+    marginRight: theme.spacing(1),
+    paddingLeft: theme.spacing(1),
+  },
+}))
 
 const getIcon = (
   item: TreeItem,
   onExpand: (itemId: ItemId) => void,
   onCollapse: (itemId: ItemId) => void,
-  classes: ClassNameMap,
+  classes: Record<string, string>,
 ) => {
   if (item.children && item.children.length > 0) {
     return item.isExpanded ? (
@@ -80,9 +77,9 @@ const getIcon = (
 
 const setLabel = (
   item: TreeItem,
-  classes: ClassNameMap,
+  classes: Record<string, string>,
   handleClick: (event: React.MouseEvent<HTMLDivElement>) => void,
-  handleKeyPress: (event: React.KeyboardEvent<HTMLInputElement>) => void,
+  handleKeyPress: (event: React.KeyboardEvent<HTMLDivElement>) => void,
   handleBlur: () => void,
   changed?: boolean,
   selected?: boolean,
@@ -96,7 +93,7 @@ const setLabel = (
         inputRef={inputRef}
         margin="dense"
         defaultValue={item.data?.name}
-        onKeyPress={handleKeyPress}
+        onKeyDown={handleKeyPress}
         onBlur={handleBlur}
         autoFocus
       />
@@ -126,13 +123,11 @@ export interface DraaggableTreeMenuItemProps {
 }
 
 const DraaggableTreeMenuItem = (props: DraaggableTreeMenuItemProps) => {
-  const classes = useTreeItemStyles()
+  const { classes } = useTreeItemStyles()
   const { item, onExpand, onCollapse, selected } = props
 
-  const [treeSelected, setTreeSelected] = useRecoilState(
-    draggableTreeSelectedAtom,
-  )
-  const [treeChangeName, setTreeChangeName] = useRecoilState(treeChangeNameAtom)
+  const [treeSelected, setTreeSelected] = useAtom(draggableTreeSelectedAtom)
+  const [treeChangeName, setTreeChangeName] = useAtom(treeChangeNameAtom)
   const [changed, setChanged] = useState<boolean>(false)
   const nameRef = createRef<HTMLInputElement>()
 

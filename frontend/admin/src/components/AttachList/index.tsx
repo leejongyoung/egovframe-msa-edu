@@ -1,30 +1,27 @@
 import Chip from '@mui/material/Chip'
 import Paper from '@mui/material/Paper'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import AssignmentReturnedIcon from '@mui/icons-material/AssignmentReturned'
 import { fileService, IAttachmentResponse } from '@service'
 import { produce } from 'immer'
 import React from 'react'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      display: 'flex',
-      flexWrap: 'wrap',
-      listStyle: 'none',
-      padding: theme.spacing(0),
-      margin: 0,
-    },
-    item: {
-      padding: theme.spacing(1),
-    },
-    chip: {
-      margin: theme.spacing(0.5),
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    listStyle: 'none',
+    padding: theme.spacing(0),
+    margin: 0,
+  },
+  item: {
+    padding: theme.spacing(1),
+  },
+  chip: {
+    margin: theme.spacing(0.5),
+  },
+}))
 
 export interface AttachListProps {
   data: IAttachmentResponse[]
@@ -34,7 +31,7 @@ export interface AttachListProps {
 
 const AttachList = (props: AttachListProps) => {
   const { data, setData, readonly } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
 
   const handleClick = (item: IAttachmentResponse) => () => {
     fileService.download(item.id)

@@ -1,18 +1,16 @@
 import { CollapseColDef } from '@components/TableList'
 import { GridColDef } from '@mui/x-data-grid'
 import { Page } from '@service'
-import { TFunction } from 'next-i18next/pages'
+import { TFunction } from 'i18next'
 
 export * from './NormalBoardList'
 export * from './FAQBoardList'
 export * from './QnABoardList'
 
-export type ColumnsType = (
+/**
+ * 목록 컬럼 생성 함수 (DataGrid 는 GridColDef, 접히는 테이블은 CollapseColDef 사용)
+ */
+export type ColumnsType<C extends GridColDef | CollapseColDef = GridColDef> = (
   data: Page,
   t?: TFunction,
-) => GridColDef[]
-
-export type CollapseColumnsType = (
-  data: Page,
-  t?: TFunction,
-) => CollapseColDef[]
+) => C[]

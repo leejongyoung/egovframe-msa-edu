@@ -5,11 +5,11 @@ import Alert from '@mui/material/Alert'
 import React, { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Theme } from '@mui/material/styles';
+import { Theme } from '@mui/material/styles'
 
-import makeStyles from '@mui/styles/makeStyles';
+import { makeStyles } from 'tss-react/mui'
 
-const useStyles = makeStyles((theme: Theme) => ({
+const useStyles = makeStyles()((theme: Theme) => ({
   alert: {
     marginTop: theme.spacing(2),
     whiteSpace: 'break-spaces',
@@ -30,7 +30,7 @@ interface LoginFormProps {
 
 const LoginForm = (props: LoginFormProps) => {
   const { errorMessage, handleLogin } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
   const { t } = useTranslation()
 
   const emails = new EmailStorage('login')

@@ -57,7 +57,7 @@ const FileUpload = (props: UploadProps) => {
         <label htmlFor="file">{t('file.search')}</label>
       </Hidden>
     </div>
-  );
+  )
 }
 
 export default FileUpload

@@ -58,7 +58,8 @@ export default function CustomPagination(props: CustomPaginationProps) {
             onClick={handleFirstPageButtonClick}
             disabled={first}
             aria-label="first page"
-            size="large">
+            size="large"
+          >
             <FirstPageIcon />
           </IconButton>
           <IconButton
@@ -66,7 +67,8 @@ export default function CustomPagination(props: CustomPaginationProps) {
             onClick={handleBackButtonClick}
             disabled={first}
             aria-label="previous page"
-            size="large">
+            size="large"
+          >
             <KeyboardArrowLeft />
           </IconButton>
           {totalPages > 0
@@ -89,7 +91,8 @@ export default function CustomPagination(props: CustomPaginationProps) {
             onClick={handleNextButtonClick}
             disabled={last}
             aria-label="next page"
-            size="large">
+            size="large"
+          >
             <KeyboardArrowRight />
           </IconButton>
           <IconButton
@@ -97,11 +100,12 @@ export default function CustomPagination(props: CustomPaginationProps) {
             onClick={handleLastPageButtonClick}
             disabled={last}
             aria-label="last page"
-            size="large">
+            size="large"
+          >
             <LastPageIcon />
           </IconButton>
         </div>
       </nav>
     </div>
-  );
+  )
 }

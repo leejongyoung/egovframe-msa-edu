@@ -2,10 +2,10 @@ import React from 'react'
 import Typography from '@mui/material/Typography'
 import Container from '@mui/material/Container'
 import { Theme } from '@mui/material/styles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Copyright from '@components/Copyright'
 
-const useStyles = makeStyles((theme: Theme) => ({
+const useStyles = makeStyles()((theme: Theme) => ({
   footer: {
     padding: theme.spacing(2),
     marginTop: 'auto',
@@ -13,7 +13,7 @@ const useStyles = makeStyles((theme: Theme) => ({
   },
 }))
 const Footer: React.FC = () => {
-  const classes = useStyles()
+  const { classes } = useStyles()
 
   return (
     <Container component="footer" className={classes.footer}>

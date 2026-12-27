@@ -11,8 +11,7 @@ import InputLabel from '@mui/material/InputLabel'
 import MenuItem from '@mui/material/MenuItem'
 import Select from '@mui/material/Select'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import {
@@ -29,50 +28,48 @@ import { detailButtonsSnackAtom, errorStateSelector } from '@stores'
 import { format } from '@utils'
 import { AxiosError } from 'axios'
 import { GetServerSideProps } from 'next'
-import { useTranslation } from 'next-i18next/pages'
+import { useTranslation } from 'react-i18next'
 import { useRouter } from 'next/router'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form'
-import { useSetRecoilState } from 'recoil'
+import { useSetAtom } from 'jotai'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      flexGrow: 1,
-      marginTop: theme.spacing(1),
-      '& .MuiOutlinedInput-input': {
-        padding: theme.spacing(2),
-      },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    flexGrow: 1,
+    marginTop: theme.spacing(1),
+    '& .MuiOutlinedInput-input': {
+      padding: theme.spacing(2),
     },
-    formControl: {
-      width: '100%',
-    },
-    switch: {
-      paddingTop: theme.spacing(1),
-      paddingBottom: theme.spacing(1),
-      paddingLeft: theme.spacing(2),
-      paddingRight: theme.spacing(2),
-    },
-    switchBox: {
-      padding: theme.spacing(1, 0),
-    },
-    textFieldMultiline: {
-      padding: '0 !important',
-    },
-    buttonContainer: {
-      display: 'flex',
+  },
+  formControl: {
+    width: '100%',
+  },
+  switch: {
+    paddingTop: theme.spacing(1),
+    paddingBottom: theme.spacing(1),
+    paddingLeft: theme.spacing(2),
+    paddingRight: theme.spacing(2),
+  },
+  switchBox: {
+    padding: theme.spacing(1, 0),
+  },
+  textFieldMultiline: {
+    padding: '0 !important',
+  },
+  buttonContainer: {
+    display: 'flex',
+    margin: theme.spacing(1),
+    justifyBanner: 'center',
+    '& .MuiButton-root': {
       margin: theme.spacing(1),
-      justifyBanner: 'center',
-      '& .MuiButton-root': {
-        margin: theme.spacing(1),
-      },
     },
-    backdrop: {
-      zIndex: theme.zIndex.drawer + 1,
-      color: '#fff',
-    },
-  }),
-)
+  },
+  backdrop: {
+    zIndex: theme.zIndex.drawer + 1,
+    color: '#fff',
+  },
+}))
 
 interface IBannerFormInput {
   siteId: number
@@ -98,16 +95,16 @@ const BannerItem = ({
   bannerTypeCodeList,
   sites,
 }: IBannerItemsProps) => {
-  const classes = useStyles()
+  const { classes } = useStyles()
   const route = useRouter()
   const { t } = useTranslation()
 
   // 버튼 component 상태 전이
-  const setSuccessSnackBar = useSetRecoilState(detailButtonsSnackAtom)
+  const setSuccessSnackBar = useSetAtom(detailButtonsSnackAtom)
 
   // 상태관리 hook
-  const setErrorState = useSetRecoilState(errorStateSelector)
-  const uploadRef = useRef<UploadType>()
+  const setErrorState = useSetAtom(errorStateSelector)
+  const uploadRef = useRef<UploadType>(null)
 
   const [attachData, setAttachData] = useState<
     IAttachmentResponse[] | undefined
@@ -356,7 +353,11 @@ const BannerItem = ({
                 sm: 12,
               }}
             >
-              <Box boxShadow={1}>
+              <Box
+                sx={{
+                  boxShadow: 1,
+                }}
+              >
                 <Controller
                   name="bannerTitle"
                   control={control}
@@ -366,7 +367,6 @@ const BannerItem = ({
                       label={t('banner.banner_title')}
                       name="bannerTitle"
                       required
-                      inputProps={{ maxLength: 100 / 2 }}
                       id="outlined-full-width"
                       placeholder={format(t('msg.placeholder.format'), [
                         t('banner.banner_title'),
@@ -374,6 +374,9 @@ const BannerItem = ({
                       fullWidth
                       variant="outlined"
                       {...field}
+                      slotProps={{
+                        htmlInput: { maxLength: 100 / 2 },
+                      }}
                     />
                   )}
                 />
@@ -392,7 +395,11 @@ const BannerItem = ({
                 sm: 12,
               }}
             >
-              <Box boxShadow={1}>
+              <Box
+                sx={{
+                  boxShadow: 1,
+                }}
+              >
                 <Upload
                   accept={'image/*'}
                   ref={uploadRef}
@@ -411,7 +418,11 @@ const BannerItem = ({
                 sm: 9,
               }}
             >
-              <Box boxShadow={1}>
+              <Box
+                sx={{
+                  boxShadow: 1,
+                }}
+              >
                 <Controller
                   name="urlAddr"
                   control={control}
@@ -420,7 +431,6 @@ const BannerItem = ({
                     <TextField
                       label={t('common.url')}
                       name="urlAddr"
-                      inputProps={{ maxLength: 500 }}
                       id="outlined-full-width"
                       placeholder={format(t('msg.placeholder.format'), [
                         t('common.url'),
@@ -428,6 +438,9 @@ const BannerItem = ({
                       fullWidth
                       variant="outlined"
                       {...field}
+                      slotProps={{
+                        htmlInput: { maxLength: 500 },
+                      }}
                     />
                   )}
                 />
@@ -446,7 +459,12 @@ const BannerItem = ({
                 sm: 3,
               }}
             >
-              <Box boxShadow={1} className={classes.switchBox}>
+              <Box
+                className={classes.switchBox}
+                sx={{
+                  boxShadow: 1,
+                }}
+              >
                 <FormControlLabel
                   label={t('banner.new_window_at')}
                   labelPlacement="start"
@@ -456,10 +474,14 @@ const BannerItem = ({
                       control={control}
                       render={({ field: { onChange, ref, value } }) => (
                         <Switch
-                          inputProps={{ 'aria-label': 'secondary checkbox' }}
                           onChange={onChange}
-                          inputRef={ref}
                           checked={value}
+                          slotProps={{
+                            input: {
+                              'aria-label': 'secondary checkbox',
+                              ref: ref,
+                            },
+                          }}
                         />
                       )}
                     />
@@ -473,7 +495,11 @@ const BannerItem = ({
                 sm: 12,
               }}
             >
-              <Box boxShadow={1}>
+              <Box
+                sx={{
+                  boxShadow: 1,
+                }}
+              >
                 <Controller
                   name="bannerContent"
                   control={control}
@@ -482,10 +508,6 @@ const BannerItem = ({
                     <TextField
                       label={t('banner.banner_content')}
                       name="bannerContent"
-                      inputProps={{
-                        maxLength: 2000,
-                        className: classes.textFieldMultiline,
-                      }}
                       multiline
                       minRows={10}
                       id="outlined-full-width"
@@ -495,6 +517,12 @@ const BannerItem = ({
                       fullWidth
                       variant="outlined"
                       {...field}
+                      slotProps={{
+                        htmlInput: {
+                          maxLength: 2000,
+                          className: classes.textFieldMultiline,
+                        },
+                      }}
                     />
                   )}
                 />
@@ -513,7 +541,11 @@ const BannerItem = ({
                 sm: 12,
               }}
             >
-              <Box boxShadow={1}>
+              <Box
+                sx={{
+                  boxShadow: 1,
+                }}
+              >
                 <Controller
                   name="sortSeq"
                   control={control}

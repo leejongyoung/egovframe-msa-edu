@@ -1,35 +1,32 @@
 import React, { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Button, { ButtonProps } from '@mui/material/Button'
 import Dialog, { DialogProps } from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogContentText from '@mui/material/DialogContentText'
 import DialogTitle from '@mui/material/DialogTitle'
-import { AlertColor as Color } from '@mui/material/Alert'
+import { AlertColor } from '@mui/material/Alert'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined'
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined'
 import CheckCircleOutlineOutlinedIcon from '@mui/icons-material/CheckCircleOutlineOutlined'
 import { Typography } from '@mui/material'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    icon: {
-      position: 'relative',
-      top: '0.11em',
-      width: theme.typography.h5.fontSize,
-      height: theme.typography.h5.fontSize,
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  icon: {
+    position: 'relative',
+    top: '0.11em',
+    width: theme.typography.h5.fontSize,
+    height: theme.typography.h5.fontSize,
+  },
+}))
 
 export interface CustomAlertPrpps extends DialogProps {
   title?: string
-  severity?: Color
+  severity?: AlertColor
   contentText?: string | string[]
   handleAlert: () => void
   buttonText?: string
@@ -48,7 +45,7 @@ const CustomAlert = (props: CustomAlertPrpps) => {
     ...rest
   } = props
 
-  const classes = useStyles()
+  const { classes } = useStyles()
 
   const { t } = useTranslation()
 

@@ -1,4 +1,4 @@
-import type { ItemId, TreeItem } from './TreeUtils'
+import { ItemId, TreeItem } from './TreeModel'
 import { IMenuTree } from '@service'
 import { produce } from 'immer'
 

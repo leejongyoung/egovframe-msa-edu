@@ -1,8 +1,7 @@
 import React from 'react'
 import { Controller, ControllerProps } from 'react-hook-form'
 import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import Box from '@mui/material/Box'
 import FormControlLabel, {
   FormControlLabelProps,
@@ -11,18 +10,16 @@ import Switch from '@mui/material/Switch'
 import ValidationAlert from '@components/EditForm/ValidationAlert'
 import { ControlledFieldProps } from '.'
 
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      width: '100%',
-      justifyContent: 'start',
-      border: '1px solid rgba(0, 0, 0, 0.23)',
-      borderRadius: theme.spacing(0.5),
-      padding: theme.spacing(1),
-      margin: theme.spacing(1, 0),
-    },
-  }),
-)
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    width: '100%',
+    justifyContent: 'start',
+    border: '1px solid rgba(0, 0, 0, 0.23)',
+    borderRadius: theme.spacing(0.5),
+    padding: theme.spacing(1),
+    margin: theme.spacing(1, 0),
+  },
+}))
 
 interface ControlledSwitchFieldProps extends ControlledFieldProps {
   label: string
@@ -35,7 +32,7 @@ interface ControlledSwitchFieldProps extends ControlledFieldProps {
 }
 const ControlledSwitchField = (props: ControlledSwitchFieldProps) => {
   const { control, formState, label, name, contollerProps, labelProps } = props
-  const classes = useStyles()
+  const { classes } = useStyles()
 
   return (
     <Box className={classes.root}>
@@ -49,10 +46,14 @@ const ControlledSwitchField = (props: ControlledSwitchFieldProps) => {
             defaultValue={false}
             render={({ field: { onChange, ref, value } }) => (
               <Switch
-                inputProps={{ 'aria-label': 'secondary checkbox' }}
                 onChange={onChange}
-                inputRef={ref}
                 checked={value}
+                slotProps={{
+                  input: {
+                    'aria-label': 'secondary checkbox',
+                    ref: ref,
+                  },
+                }}
               />
             )}
             {...contollerProps}

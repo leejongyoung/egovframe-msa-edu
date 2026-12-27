@@ -5,49 +5,93 @@ import { GOOGLE_CLIENT_ID } from '@constants/env'
 import CustomConfirm, { CustomConfirmPrpps } from '@components/CustomConfirm'
 
 export interface ISocialButton {
-  handleClick?: (response: unknown) => void
+  /**
+   * 로그인 결과 콜백
+   * 기존 react-google-login 응답과 같이 ID 토큰을 tokenId 로 전달한다. (실패 시 tokenId 없음)
+   */
+  handleClick?: (response: any) => void
   confirmMessage?: string
 }
 
-const GoogleLoginButton = ({ handleClick, confirmMessage }: ISocialButton) => {
-  const { i18n } = useTranslation()
-  const [customConfirm, setCustomConfirm] = useState<CustomConfirmPrpps | null>(null)
+/**
+ * Google 로그인 버튼
+ * (지원이 중단된 react-google-login → Google Identity Services 기반 @react-oauth/google 로 교체)
+ * Google 버튼은 직접 그릴 수 없으므로, 확인 메시지가 있는 경우 확인 후 Google 버튼을 표시한다.
+ */
+const GoogleLoginButton = (props: ISocialButton) => {
+  const { handleClick, confirmMessage } = props
+  const { t, i18n } = useTranslation()
+
+  const [confirmed, setConfirmed] = useState<boolean>(!confirmMessage)
+  const [customConfirm, setCustomConfirm] = useState<CustomConfirmPrpps>({
+    open: false,
+    handleConfirm: () => {},
+    handleCancel: () => {},
+  })
+
+  const closeConfirm = () =>
+    setCustomConfirm({
+      open: false,
+      handleConfirm: () => {},
+      handleCancel: () => {},
+    })
 
   return (
-    <>
-      <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID} locale={i18n.language}>
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID} locale={i18n.language}>
+      {confirmed ? (
         <GoogleLogin
           onSuccess={({ credential }) => {
             if (!credential) {
               handleClick?.({ error: 'missing_credential' })
               return
             }
-            // Only identify the selected account here; the backend verifies the ID token.
-            const payload: unknown = JSON.parse(atob(credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+            // Account selection only; the backend verifies the ID token.
+            let payload: unknown
+            try {
+              const encoded = credential.split('.')[1]
+              payload = JSON.parse(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')))
+            } catch {
+              handleClick?.({ error: 'invalid_credential' })
+              return
+            }
             if (!payload || typeof payload !== 'object' || !('sub' in payload) || typeof payload.sub !== 'string') {
               handleClick?.({ error: 'invalid_credential' })
               return
             }
-            const response = { tokenId: credential, googleId: payload.sub }
-            if (confirmMessage) {
-              setCustomConfirm({
-                open: true,
-                contentText: confirmMessage,
-                handleConfirm: () => {
-                  setCustomConfirm(null)
-                  handleClick?.(response)
-                },
-                handleCancel: () => setCustomConfirm(null),
-              })
-            } else {
-              handleClick?.(response)
-            }
-          }}
+            handleClick?.({ tokenId: credential, googleId: payload.sub })
+          }
           onError={() => handleClick?.({ error: 'google_login_failed' })}
+          text="signin_with"
         />
-      </GoogleOAuthProvider>
-      {customConfirm && <CustomConfirm {...customConfirm} />}
-    </>
+      ) : (
+        <a
+          href="#"
+          className="social google"
+          onClick={event => {
+            event.preventDefault()
+            setCustomConfirm({
+              open: true,
+              contentText: confirmMessage,
+              handleConfirm: () => {
+                closeConfirm()
+                setConfirmed(true)
+              },
+              handleCancel: closeConfirm,
+            } as CustomConfirmPrpps)
+          }}
+        >
+          {t('label.text.google')}
+        </a>
+      )}
+      {customConfirm && (
+        <CustomConfirm
+          handleConfirm={customConfirm.handleConfirm}
+          handleCancel={customConfirm.handleCancel}
+          contentText={customConfirm.contentText}
+          open={customConfirm.open}
+        />
+      )}
+    </GoogleOAuthProvider>
   )
 }
 

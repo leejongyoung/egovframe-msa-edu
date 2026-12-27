@@ -10,16 +10,21 @@ import usePage from '@hooks/usePage'
 import useSearchTypes from '@hooks/useSearchTypes'
 import { convertStringToDateFormat } from '@libs/date'
 import Typography from '@mui/material/Typography'
-import { GridCellParams, GridColDef, GridRenderCellParams, MuiEvent } from '@mui/x-data-grid';
+import {
+  GridRenderCellParams,
+  GridCellParams,
+  GridColDef,
+  MuiEvent,
+} from '@mui/x-data-grid'
 import { ICode, ILocation, Page, reserveService } from '@service'
 import { conditionAtom, conditionValue, userAtom } from '@stores'
 import { rownum } from '@utils'
 import { GetServerSideProps } from 'next'
 import { useRouter } from 'next/router'
 import React, { createRef, useMemo, useState } from 'react'
+import { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
-import { useRecoilValue } from 'recoil'
+import { useAtomValue } from 'jotai'
 
 type ColorType =
   | 'inherit'
@@ -46,7 +51,12 @@ const getColumns: ColumnsType = (data, locations, categories, status, t) => {
       headerAlign: 'center',
       align: 'center',
       sortable: false,
-      valueGetter: (_value, row, _column, apiRef) => rownum(data, apiRef.current.getRowIndexRelativeToVisibleRows(apiRef.current.getRowId(row)), 'desc'),
+      renderCell: (params: GridRenderCellParams) =>
+        rownum(
+          data,
+          params.api.getRowIndexRelativeToVisibleRows(params.id),
+          'desc',
+        ),
     },
     {
       field: 'locationId',
@@ -91,7 +101,7 @@ const getColumns: ColumnsType = (data, locations, categories, status, t) => {
       renderCell: (params: GridCellParams) => {
         const category = params.row.categoryId
         if (category === 'education') {
-          return `${params.value}(${params.row.totalQty})`
+          return `${params.value as React.ReactNode}(${params.row.totalQty})`
         } else {
           return `${params.row.totalQty}`
         }
@@ -123,12 +133,12 @@ const getColumns: ColumnsType = (data, locations, categories, status, t) => {
       align: 'center',
       minWidth: 140,
       sortable: false,
-      valueFormatter: (value) =>
+      valueFormatter: (value: any) =>
         value
           ? convertStringToDateFormat(String(value), 'yyyy-MM-dd HH:mm')
           : null,
     },
-  ];
+  ]
 }
 
 const getXsColumns: ColumnsType = (data, locations, categories, status, t) => {
@@ -145,7 +155,7 @@ const getXsColumns: ColumnsType = (data, locations, categories, status, t) => {
   function renderCell(params: GridCellParams) {
     return (
       <div>
-        <div className="title">{String(params.value ?? '')}</div>
+        <div className="title">{params.value as React.ReactNode}</div>
         <div className="sub">
           <p>
             {
@@ -201,10 +211,10 @@ const UserReserve = (props: UserReserveProps) => {
   const { t } = useTranslation()
 
   // 조회조건 상태관리
-  const keywordState = useRecoilValue(conditionAtom(conditionKey))
+  const keywordState = useAtomValue(conditionAtom(conditionKey))
   const pageSizeRef = createRef<SelectType>()
 
-  const user = useRecoilValue(userAtom)
+  const user = useAtomValue(userAtom)
   const { page, setPageValue } = usePage(conditionKey, 0)
   const [pageSize, setPageSize] = useState<number>(DEFUALT_GRID_PAGE_SIZE)
 
@@ -335,17 +345,16 @@ const UserReserve = (props: UserReserveProps) => {
           rows={data?.content}
           xsColumns={xsColumns}
           getRowId={r => r.reserveId}
+          pageSize={pageSize}
           rowCount={data?.totalElements}
+          page={page}
+          onPageChange={handlePageChange}
           paginationMode="server"
           onCellClick={handleCellClick}
-          paginationModel={{
-            page: page,
-            pageSize: pageSize
-          }}
-          onPaginationModelChange={model => handlePageChange(model.page)} />
+        />
       </div>
     </div>
-  );
+  )
 }
 
 export const getServerSideProps: GetServerSideProps = async context => {

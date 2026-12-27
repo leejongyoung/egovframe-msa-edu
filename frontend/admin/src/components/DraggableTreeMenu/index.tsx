@@ -1,190 +1,254 @@
-import { DragDropContext, Draggable, Droppable } from '@hello-pangea/dnd'
-import type { DragStart, DropResult } from '@hello-pangea/dnd'
+import {
+  BeforeCapture,
+  DragDropContext,
+  Draggable,
+  Droppable,
+  DropResult,
+} from '@hello-pangea/dnd'
+import { flushSync } from 'react-dom'
 import { Theme } from '@mui/material/styles'
-import makeStyles from '@mui/styles/makeStyles'
+import { makeStyles } from 'tss-react/mui'
 import { IMenuTree } from '@service'
 import { draggableTreeExpandedAtom, draggableTreeSelectedAtom } from '@stores'
 import React, { useEffect, useMemo, useState } from 'react'
-import { useRecoilState, useRecoilValue } from 'recoil'
+import { useAtom, useAtomValue } from 'jotai'
 import DraaggableTreeMenuItem from './DraaggableTreeMenuItem'
 import { TreeJson } from './TreeJson'
 import {
-  convertJsonToTreeData,
-  moveTreeItem,
-  updateTreeItem,
-} from './TreeUtils'
-import type { ItemId, TreeData, TreeDestinationPosition } from './TreeUtils'
+  flattenTree,
+  ItemId,
+  moveItemOnTree,
+  mutateTree,
+  TreeData,
+  TreeDestinationPosition,
+  TreeSourcePosition,
+} from './TreeModel'
+import { convertJsonToTreeData } from './TreeUtils'
 
-const useStyles = makeStyles((theme: Theme) => ({
-  root: { marginBottom: theme.spacing(1) },
+const useStyles = makeStyles()((theme: Theme) => ({
+  root: {
+    marginBottom: theme.spacing(1),
+  },
   item: {
     color: theme.palette.text.secondary,
-    '&:hover': { backgroundColor: theme.palette.action.hover },
+    '&:hover': {
+      backgroundColor: theme.palette.action.hover,
+    },
   },
-  selected: { backgroundColor: '#e8f0fe', color: '#1a73e8' },
-  combine: { outline: `2px solid ${theme.palette.primary.main}` },
+  selected: {
+    backgroundColor: `#e8f0fe`,
+    color: '#1a73e8',
+  },
+  combineTarget: {
+    outline: `1px dashed ${theme.palette.primary.main}`,
+  },
 }))
+
+const PADDING_PER_LEVEL = 40
 
 export interface DraggableTreeMenuProps {
   data: IMenuTree[]
   handleTreeDnD: (tree: IMenuTree[]) => void
 }
 
-interface VisibleItem {
-  id: ItemId
-  parentId: ItemId
-  index: number
-  depth: number
-}
+/**
+ * 드래그 앤 드롭으로 메뉴 순서/계층을 변경하는 트리
+ * - 항목 사이로 끌어 놓으면 위치(순서)를 변경하고
+ * - 다른 항목 위에 겹쳐 놓으면 해당 항목의 마지막 하위 메뉴로 이동한다.
+ * (기존 @atlaskit/tree → @hello-pangea/dnd 기반으로 교체)
+ */
+function DraggableTreeMenu(props: DraggableTreeMenuProps) {
+  const { classes } = useStyles()
+  const { data, handleTreeDnD } = props
 
-// The indexed hierarchy remains separate from the visible drag list: collapsing
-// a branch must not remove its descendants when the branch is moved.
-const visibleItems = (tree: TreeData, dragging?: string): VisibleItem[] => {
-  const result: VisibleItem[] = []
-  const visit = (parentId: ItemId, depth: number) => {
-    tree.items[parentId].children.forEach((id, index) => {
-      result.push({ id, parentId, index, depth })
-      if (tree.items[id].isExpanded && String(id) !== dragging)
-        visit(id, depth + 1)
-    })
-  }
-  if (tree) visit(tree.rootId, 0)
-  return result
-}
+  const treeSelected = useAtomValue(draggableTreeSelectedAtom)
+  const [treeExpanded, setTreeExpanded] = useAtom(draggableTreeExpandedAtom)
 
-function DraggableTreeMenu({ data, handleTreeDnD }: DraggableTreeMenuProps) {
-  const classes = useStyles()
-  const selected = useRecoilValue(draggableTreeSelectedAtom)
-  const [expanded, setExpanded] = useRecoilState(draggableTreeExpandedAtom)
   const [tree, setTree] = useState<TreeData>(null)
-  const [dragging, setDragging] = useState<string>()
 
   useEffect(() => {
-    setExpanded('collapse')
+    setTreeExpanded('collapse')
   }, [])
-  useEffect(() => {
-    if (data) setTree(convertJsonToTreeData(data))
-  }, [data])
-  useEffect(() => {
-    if (expanded === 'none') return
-    setTree(
-      current =>
-        current && {
-          ...current,
-          items: Object.fromEntries(
-            Object.entries(current.items).map(([id, item]) => [
-              id,
-              { ...item, isExpanded: expanded === 'expand' },
-            ]),
-          ),
-        },
-    )
-  }, [expanded])
 
-  const rows = useMemo(() => visibleItems(tree, dragging), [tree, dragging])
-  const toggle = (id: ItemId, isExpanded: boolean) => {
-    setExpanded('none')
-    setTree(current => updateTreeItem(current, id, { isExpanded }))
-  }
-  const beforeDrag = ({ draggableId }: DragStart) => setDragging(draggableId)
-  const onDragEnd = ({ draggableId, destination, combine }: DropResult) => {
-    setDragging(undefined)
-    if (!destination && !combine) return
-    const source = rows.find(row => String(row.id) === draggableId)
-    if (!source) return
-    let target: TreeDestinationPosition
-    if (combine) {
-      // Combining nests the complete branch inside the target. The library
-      // provides both pointer and keyboard combine interactions.
-      const parent = tree.items[combine.draggableId]
-      target = { parentId: parent.id, index: parent.children.length }
-    } else {
-      const remaining = rows.filter(row => String(row.id) !== draggableId)
-      const next = remaining[destination.index]
-      const previous = remaining[destination.index - 1]
-      target = next
-        ? { parentId: next.parentId, index: next.index }
-        : previous
-          ? { parentId: previous.parentId, index: previous.index + 1 }
-          : { parentId: tree.rootId, index: 0 }
-      if (target.parentId === source.parentId && target.index > source.index)
-        target.index -= 1
+  useEffect(() => {
+    if (data) {
+      setTree(convertJsonToTreeData(data))
     }
-    // Descendants are hidden while dragging and cannot become a combine target.
-    let next = moveTreeItem(tree, source, target)
-    if (combine)
-      next = updateTreeItem(next, target.parentId, { isExpanded: true })
-    handleTreeDnD(new TreeJson(next, source, target).convert())
-    setTree(next)
+  }, [data])
+
+  useEffect(() => {
+    if (treeExpanded === 'none') {
+      return
+    }
+
+    if (!tree) {
+      return
+    }
+
+    const expanded = treeExpanded === 'expand'
+
+    let treeData = tree
+    for (const key in tree.items) {
+      if (Object.prototype.hasOwnProperty.call(tree.items, key)) {
+        treeData = mutateTree(treeData, key, { isExpanded: expanded })
+      }
+    }
+    setTree(treeData)
+  }, [treeExpanded])
+
+  const flatItems = useMemo(() => (tree ? flattenTree(tree) : []), [tree])
+
+  const onExpand = (itemId: ItemId) => {
+    setTreeExpanded('none')
+    setTree(mutateTree(tree, itemId, { isExpanded: true }))
+  }
+
+  const onCollapse = (itemId: ItemId) => {
+    setTreeExpanded('none')
+    setTree(mutateTree(tree, itemId, { isExpanded: false }))
+  }
+
+  // 끌기 시작한 항목의 하위 메뉴는 (치수 계산 전에) 접어서 자기 자신의 하위로 이동하는 것을 막는다.
+  const onBeforeCapture = (before: BeforeCapture) => {
+    const item = tree.items[before.draggableId]
+    if (item?.isExpanded && item.children.length > 0) {
+      flushSync(() => {
+        setTreeExpanded('none')
+        setTree(mutateTree(tree, item.id, { isExpanded: false }))
+      })
+    }
+  }
+
+  const getDestination = (
+    result: DropResult,
+    source: TreeSourcePosition,
+  ): TreeDestinationPosition | undefined => {
+    if (result.combine) {
+      // 다른 항목 위에 놓은 경우 : 해당 항목의 마지막 자식으로 이동
+      return { parentId: result.combine.draggableId }
+    }
+
+    if (!result.destination) {
+      return undefined
+    }
+
+    const list = flatItems.filter(
+      flat => `${flat.item.id}` !== result.draggableId,
+    )
+    const upper = list[result.destination.index - 1]
+    const lower = list[result.destination.index]
+
+    if (!upper) {
+      return { parentId: tree.rootId, index: 0 }
+    }
+
+    // 펼쳐진 부모 바로 아래에 놓은 경우 : 첫번째 자식으로 이동
+    if (lower && lower.depth > upper.depth) {
+      return { parentId: upper.item.id, index: 0 }
+    }
+
+    // upper 와 같은 부모의 바로 다음 위치 (source 제거 후 기준 index)
+    const sameParent = `${upper.parentId}` === `${source.parentId}`
+    const index =
+      upper.index + 1 - (sameParent && source.index < upper.index ? 1 : 0)
+    return { parentId: upper.parentId, index }
+  }
+
+  const onDragEnd = (result: DropResult) => {
+    const sourceFlat = flatItems.find(
+      flat => `${flat.item.id}` === result.draggableId,
+    )
+    if (!sourceFlat) {
+      return
+    }
+
+    const source: TreeSourcePosition = {
+      parentId: sourceFlat.parentId,
+      index: sourceFlat.index,
+    }
+    const destination = getDestination(result, source)
+
+    if (
+      !destination ||
+      (`${destination.parentId}` === `${source.parentId}` &&
+        destination.index === source.index)
+    ) {
+      return
+    }
+
+    const newTree = moveItemOnTree(tree, source, destination)
+
+    const treeJson = new TreeJson(newTree, source, destination)
+    const convertTree = treeJson.convert()
+    handleTreeDnD(convertTree)
+
+    setTree(newTree)
   }
 
   return (
     <div className={classes.root}>
-      <DragDropContext onBeforeCapture={beforeDrag} onDragEnd={onDragEnd}>
-        <Droppable droppableId="menu-tree" isCombineEnabled>
-          {provided => (
-            <div
-              ref={provided.innerRef}
-              {...provided.droppableProps}
-              role="tree"
-              aria-label="Menu hierarchy"
-            >
-              {rows.map((row, index) => {
-                const item = tree.items[row.id]
-                const active = item.data?.menuId === selected?.menuId
-                return (
-                  <Draggable
-                    key={String(row.id)}
-                    draggableId={String(row.id)}
-                    index={index}
-                  >
-                    {(drag, snapshot) => (
-                      <div
-                        ref={drag.innerRef}
-                        {...drag.draggableProps}
-                        {...drag.dragHandleProps}
-                        role="treeitem"
-                        aria-level={row.depth + 1}
-                        aria-expanded={
-                          item.children.length
-                            ? Boolean(item.isExpanded)
-                            : undefined
-                        }
-                        aria-selected={active}
-                        className={`${classes.item} ${active ? classes.selected : ''} ${snapshot.combineTargetFor ? classes.combine : ''}`}
-                        style={{
-                          ...drag.draggableProps.style,
-                          paddingLeft: row.depth * 40,
-                        }}
-                        onKeyDown={event => {
-                          // Do not intercept the library's keyboard drag controls.
-                          if (snapshot.isDragging) return
-                          if (event.key === 'ArrowRight') {
-                            event.preventDefault()
-                            toggle(item.id, true)
-                          }
-                          if (event.key === 'ArrowLeft') {
-                            event.preventDefault()
-                            toggle(item.id, false)
-                          }
-                        }}
-                      >
-                        <DraaggableTreeMenuItem
-                          item={item}
-                          onExpand={id => toggle(id, true)}
-                          onCollapse={id => toggle(id, false)}
-                          selected={active}
-                        />
-                      </div>
-                    )}
-                  </Draggable>
-                )
-              })}
-              {provided.placeholder}
-            </div>
-          )}
-        </Droppable>
-      </DragDropContext>
+      {tree && (
+        <DragDropContext
+          onBeforeCapture={onBeforeCapture}
+          onDragEnd={onDragEnd}
+        >
+          <Droppable droppableId="draggable-tree-menu" isCombineEnabled>
+            {droppableProvided => (
+              <div
+                ref={droppableProvided.innerRef}
+                {...droppableProvided.droppableProps}
+              >
+                {flatItems.map((flat, index) => {
+                  const { item, depth } = flat
+                  const selected: boolean =
+                    item.data?.menuId === treeSelected?.menuId
+
+                  return (
+                    <Draggable
+                      key={`${item.id}`}
+                      draggableId={`${item.id}`}
+                      index={index}
+                    >
+                      {(provided, snapshot) => (
+                        <div
+                          className={`${classes.item} ${
+                            selected ? classes.selected : ''
+                          } ${snapshot.combineTargetFor ? classes.combineTarget : ''}`}
+                          ref={provided.innerRef}
+                          {...provided.draggableProps}
+                          {...provided.dragHandleProps}
+                          onKeyDown={event => {
+                            if (snapshot.isDragging) return
+                            if (event.key === 'ArrowRight') {
+                              event.preventDefault()
+                              onExpand(item.id)
+                            } else if (event.key === 'ArrowLeft') {
+                              event.preventDefault()
+                              onCollapse(item.id)
+                            }
+                          }}
+                          style={{
+                            ...provided.draggableProps.style,
+                            paddingLeft: depth * PADDING_PER_LEVEL,
+                          }}
+                        >
+                          <DraaggableTreeMenuItem
+                            item={item}
+                            onExpand={onExpand}
+                            onCollapse={onCollapse}
+                            selected={selected}
+                          />
+                        </div>
+                      )}
+                    </Draggable>
+                  )
+                })}
+                {droppableProvided.placeholder}
+              </div>
+            )}
+          </Droppable>
+        </DragDropContext>
+      )}
     </div>
   )
 }
