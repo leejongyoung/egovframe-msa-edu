@@ -10,14 +10,27 @@ import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 @ActiveProfiles(profiles = "test")
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 class MessageSourceConfigTest {
+
+    @DynamicPropertySource
+    static void messagesDirectory(DynamicPropertyRegistry registry) throws IOException {
+        // 실제 파일 번들을 사용하되 Portal 공유 볼륨과 테스트 실행 위치에 의존하지 않는다.
+        var directory = new ClassPathResource("test-messages").getFile();
+        registry.add("messages.directory", directory::getAbsolutePath);
+    }
 
     @Autowired
     private TestRestTemplate restTemplate;
@@ -32,12 +45,16 @@ class MessageSourceConfigTest {
         assertThat(source.getMessage("sample", null, Locale.KOREAN)).isEqualTo("외부 메시지");
     }
 
-    @Test
-    void 메세지를_외부위치에서_읽어온다() {
-        // when
-        String message = restTemplate.getForObject("/api/v1/messages/common.login/ko", String.class);
+    @ParameterizedTest
+    @CsvSource({
+            "common.login, ko, 로그인",
+            "common.login, en, Login",
+            "missing.code, ko, missing.code"
+    })
+    void 외부_메시지를_언어별로_조회한다(String code, String lang, String expected) {
+        var response = restTemplate.getForEntity("/api/v1/messages/{code}/{lang}", String.class, code, lang);
 
-        // then
-        assertThat(message).isEqualTo("로그인");
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(expected);
     }
 }
