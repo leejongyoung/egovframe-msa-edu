@@ -38,6 +38,7 @@ jobs:
         # 테스트가 통과하는 모듈만 테스트를 포함해 빌드한다.
         # (reserve-request-service 는 contextLoads·ReserveApiControllerTest 가 아직 실패하여 제외)
         include:
+          - { service: apigateway, gradle: build }
           - { service: config, gradle: build }
           - { service: discovery, gradle: build }
           - { service: board-service, gradle: build }
