@@ -159,7 +159,7 @@
 `org.egovframe.boot:egovframe-boot-starter-parent:5.1.0` (Spring Boot 3.5.16 · Spring Cloud 2025.0.3 · 표준프레임워크 실행환경 5.1.0)을 BOM 으로 import 하여 의존성 버전을 관리한다.
 공통 라이브러리(egovframe-cloud-module-common)는 제거되었고, 필요한 클래스는 각 서비스 템플릿 안에 포함되어 있다. (상세 내역 : [msaedu-5.1.0.md](msaedu-5.1.0.md))
 
-- JDK 17 이상이 필요하다. 각 서비스 디렉토리에서 Gradle Wrapper(`gradlew`, Gradle 8.14.3)를 사용한다.
+- JDK 17 이상이 필요하다. 각 서비스 디렉토리에서 Gradle Wrapper(`gradlew`, Gradle 9.9.4)를 사용한다.
 - 명령행 빌드 예시 : `cd backend/user-service && ./gradlew clean build`
 - 실행 전 Config 서버와 JWT 발급·검증 서비스에 동일한 `TOKEN_SECRET` 환경 변수를 설정한다. [설정 방법](backend/config/README.md)
 - 빌드 결과물은 각 서비스의 `build/libs/<서비스명>.jar` 에 생성된다.

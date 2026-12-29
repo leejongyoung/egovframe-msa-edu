@@ -159,7 +159,7 @@ The backend is built with **Gradle**. Every service imports
 `org.egovframe.boot:egovframe-boot-starter-parent:5.1.0` (Spring Boot 3.5.16, Spring Cloud 2025.0.3, eGovFrame runtime 5.1.0) as a BOM for dependency management.
 The shared library (egovframe-cloud-module-common) has been removed; the classes each service needs are now part of the service template. (Details: [msaedu-5.1.0.md](msaedu-5.1.0.md), Korean)
 
-- JDK 17+ is required. Use the Gradle Wrapper (`gradlew`, Gradle 8.14.3) in each service.
+- JDK 17+ is required. Use the Gradle Wrapper (`gradlew`, Gradle 9.9.4) in each service.
 - Command line build example: `cd backend/user-service && ./gradlew clean build`
 - Before starting the services, set the same `TOKEN_SECRET` environment variable on the Config server and all JWT issuers and consumers. [Configuration](backend/config/README.md)
 - Build output is created at `build/libs/<service-name>.jar` of each service.
