@@ -1,0 +1,50 @@
+name: Fork Gradle compatibility
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [work]
+    paths:
+      - 'backend/*/build.gradle'
+      - 'backend/*/gradle/wrapper/**'
+      - 'backend/*/gradlew*'
+      - 'backend-clean-*.bat'
+      - '.github/workflows/fork-gradle-compatibility.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'leejongyoung/egovframe-msa-edu'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        java: [17, 21, 25]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: gradle
+      - name: Test and package each service for Java 17
+        shell: bash
+        run: |
+          wrapper=./gradlew
+          if [[ $RUNNER_OS == Windows ]]; then wrapper=./gradlew.bat; fi
+          failed=0
+          for build in backend/*/build.gradle; do
+            service=${build%/*}
+            echo "::group::$service"
+            if (cd "$service" && "$wrapper" clean build --warning-mode all); then
+              echo "- $service: PASS" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- $service: FAIL" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
+            echo '::endgroup::'
+          done
+          exit "$failed"
