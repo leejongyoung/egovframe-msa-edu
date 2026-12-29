@@ -157,6 +157,14 @@ class RoleAuthorizationApiControllerTest {
      */
     @AfterEach
     void tearDown() {
+        // 응답 검증이 실패해도 이 테스트에서 생성한 권한의 매핑만 먼저 삭제한다.
+        roleAuthorizationRepository.deleteAllByIdInBatch(authorizations.stream()
+                .map(authorization -> RoleAuthorizationId.builder()
+                        .roleId(role.getRoleId())
+                        .authorizationNo(authorization.getAuthorizationNo())
+                        .build())
+                .toList());
+
         // 인가 삭제
         authorizationRepository.deleteAll(authorizations);
         authorizations.clear();
@@ -194,8 +202,6 @@ class RoleAuthorizationApiControllerTest {
                 .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].roleId").value(role.getRoleId()))
                 .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].authorizationNo").value(authorizations.get(0).getAuthorizationNo()))
                 .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].createdAt").value(true));
-
-        deleteTestDatas();
     }
 
     /**
@@ -246,10 +252,6 @@ class RoleAuthorizationApiControllerTest {
                         "RoleAuthorizationApiControllerTest.saveList authorizationNo eq 1"))
                 .has(new Condition<>(l -> l.get(1).getRoleAuthorizationId().getRoleId().equals(role.getRoleId()) && l.get(1).getRoleAuthorizationId().getAuthorizationNo().compareTo(authorizations.get(2).getAuthorizationNo()) == 0,
                         "RoleAuthorizationApiControllerTest.saveList authorizationNo eq 3"));
-
-        for (int i = entityList.size() - 1; i >= 0; i--) {
-            deleteTestData(entityList.get(i).getRoleAuthorizationId().getRoleId(), entityList.get(i).getRoleAuthorizationId().getAuthorizationNo());
-        }
     }
 
     /**
@@ -328,25 +330,6 @@ class RoleAuthorizationApiControllerTest {
                     .authorizationNo(authorizations.get(i - 1).getAuthorizationNo())
                     .build()));
         }
-    }
-
-    /**
-     * 테스트 데이터 삭제
-     */
-    private void deleteTestDatas() {
-        // 권한 인가 삭제
-        roleAuthorizationRepository.deleteAll(testDatas);
-        testDatas.clear();
-    }
-
-    /**
-     * 테스트 데이터 단건 삭제
-     */
-    private void deleteTestData(String roleId, Integer authorizationNo) {
-        roleAuthorizationRepository.deleteById(RoleAuthorizationId.builder()
-                .roleId(roleId)
-                .authorizationNo(authorizationNo)
-                .build());
     }
 
     /**
