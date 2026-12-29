@@ -2,7 +2,7 @@
 
 [![eGovFrame](https://img.shields.io/badge/eGovFrame-5.1.0-134F8C?labelColor=white&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNzMuMjgyIDE3My4yODIiPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xNzMuMjgyIDg2LjY1YzAgNDcuODQ0LTM4Ljc5NCA4Ni42MzItODYuNjQ2IDg2LjYzMkMzOC43OTkgMTczLjI4MiAwIDEzNC40OTQgMCA4Ni42NSAwIDM4Ljc4OCAzOC43OTkgMCA4Ni42MzYgMGM0Ny44NTIgMCA4Ni42NDYgMzguNzg4IDg2LjY0NiA4Ni42NSIvPjxwYXRoIGZpbGw9IiMwMDM3NjQiIGQ9Ik0xMjcuMzg5IDgwLjU5OGMtMTMuNzkxLTkuMzY1LTMxLjQzOS01LjU0Mi00MC43MTcgOC41MzMtNy43MiAxMS43NjctMTkuNDA1IDEzLjIzNS0yMy45MDYgMTMuMjM1LTE0Ljc1MSAwLTI0LjgyNC0xMC4zNjctMjcuODE4LTIxLjA5NWgtLjAxYy0uMDM5LS4xMDgtLjA1OS0uMi0uMDktLjMwNy0uMDI1LS4xMi0uMDU2LS4yMzMtLjA4OS0uMzY2LTEuMTc3LTQuNDY3LTEuNDY3LTYuNjA5LTEuNDY3LTExLjM2OCAwLTI1LjY1IDI2LjMyMS01NC4yMTMgNjQuMjE1LTU0LjIxMyAzOC44MjkgMCA2MS4wNSAyOS41NDUgNjYuNzggNDUuOTc5LS4xMDctLjI5NS0uMjA5LS41ODEtLjI5MS0uODc3LTExLjAxNS0zMi4xMjUtNDEuNDc0LTU1LjIxNi03Ny4zNTctNTUuMjE2LTQ1LjEzIDAtODEuNzI5IDM2LjU5LTgxLjcyOSA4MS43MzkgMCA0MC4zNTEgMjkuMTA4IDc0Ljg5MSA2OS40NzkgNzQuODkxIDMyLjE5NyAwIDUzLjg0Mi0xOC4wNTIgNjMuNzU3LTQyLjkzIDUuNDUtMTMuNjE0IDEuNTk1LTI5LjYwNS0xMC43NTctMzguMDA1Ii8%2BPHBhdGggZmlsbD0iI2U0MDMyZSIgZD0iTTE2NC43ODggNjIuNTg5Yy00Ljc3Ny0xNi4wMjYtMjcuMTUzLTQ3LjU3MS02Ny4yODItNDcuNTcxLTM3Ljg5NCAwLTY0LjIxNCAyOC41NjMtNjQuMjE0IDU0LjIxMiAwIDQuNzU5LjI5IDYuOTAxIDEuNDY2IDExLjM2OC0uNDg5LTEuOTUxLS43NC0zLjkwOC0uNzQtNS44MjMgMC0yNi43MjEgMjYuNzQxLTQ1LjIyNyA1NC4yNDgtNDUuMjI3IDM3LjIxOCAwIDY3LjM4OCAzMC4xNzQgNjcuMzg4IDY3LjM5IDAgMjkuMTczLTE2Ljc4NSA1NC40MzctNDEuMTc5IDY2LjU2NXYuMDIzYzMxLjQ1NS0xMS4zOTEgNTMuOTA4LTQxLjUxMiA1My45MDgtNzYuODg0IDAtOC4zNzgtMS4xMjctMTUuNzU5LTMuNTk1LTI0LjA1MyIvPjwvc3ZnPg%3D%3D)](https://www.egovframe.go.kr)
 [![Spring](https://img.shields.io/badge/Spring_Boot-3.5.16-F2F4F9?logo=spring-boot)](https://spring.io/projects/spring-boot)
-[![Gradle](https://img.shields.io/badge/Gradle-8.14-02303A.svg?logo=Gradle&logoColor=white)](https://gradle.org/)
+[![Gradle](https://img.shields.io/badge/Gradle-9.9.4-02303A.svg?logo=Gradle&logoColor=white)](https://gradle.org/)
 [![React](https://img.shields.io/badge/react-19.3.0-%2320232a.svg?logo=react&logoColor=%2361DAFB)](https://react.dev/)
 [![NextJS](https://img.shields.io/badge/Next-16.4.3-black?logo=next.js&logoColor=white)](https://nextjs.org/)
 [![NodeJS](https://img.shields.io/badge/node.js-24.22+-6DA55F?logo=node.js&logoColor=white)](https://nodejs.org/)
@@ -163,10 +163,9 @@
 - 명령행 빌드 예시 : `cd backend/user-service && ./gradlew clean build`
 - 실행 전 Config 서버와 JWT 발급·검증 서비스에 동일한 `TOKEN_SECRET` 환경 변수를 설정한다. [설정 방법](backend/config/README.md)
 - 빌드 결과물은 각 서비스의 `build/libs/<서비스명>.jar` 에 생성된다.
-- 개발환경 Eclipse IDE 를 실행한다.
-- Eclipse IDE 메뉴에서 File>Import… 를 클릭한다.
-- Import 창이 열리면 Gradle>Existing Gradle Project 를 선택하고 Next 버튼을 클릭한다.
-- Root Directory 에서 ${home}/workspace.edu/egovframe-msa-edu/backend 를 선택하면 아래 프로젝트가 표시된다. 필요한 프로젝트를 선택하고 Finish 버튼을 클릭한다. (소규모는 1-6, 대규모는 1-9)
+- Eclipse에서 **File > Import… > Gradle > Existing Gradle Project**를 선택한다.
+- **Root Directory**에는 `backend/`가 아니라 `settings.gradle`과 Gradle Wrapper가 있는 서비스 폴더(예: `backend/user-service`)를 지정한다. `backend/` 자체는 Gradle 프로젝트가 아니다.
+- **Gradle Wrapper**를 사용하도록 설정하고 **Finish**를 클릭한다. 아래 목록에서 필요한 서비스마다 가져오기를 반복한다(소규모 1–6, 대규모 1–9).
 
 1. config
 2. discovery
@@ -189,7 +188,7 @@
 - 구동 순서는 config(8888) → discovery(8761) → apigateway(8000) → 업무 서비스이며, 업무 서비스는 `server.port: 0`(랜덤 포트)으로 기동하여 Eureka 에 등록되고 API Gateway 를 통해 호출된다.
 - 서비스는 MySQL, RabbitMQ, Zipkin 이 필요하다. `docker-compose/mysql`, `docker-compose/rabbitmq`, `docker-compose/zipkin` 에서 `docker compose up -d` 로 실행할 수 있다.
   (루트의 `docker-compose-up.bat`/`-start.bat`/`-stop.bat`/`-down.bat` 은 `docker-compose` 아래 모든 구성(app, elk, mysql, opensearch, rabbitmq, zipkin)을 일괄 처리한다. 단, elk 와 opensearch 는 같은 포트(9200, 5001, 5601)를 사용하여 함께 올리면 충돌하므로 둘 중 하나만 개별 실행하는 것을 권장한다.)
-- Windows 일괄 빌드용 배치파일 : `backend-clean-build.bat`, `backend-clean-build-x-test.bat`, `backend-clean-bootJar.bat` (파일 안의 `JAVA_HOME` 경로를 환경에 맞게 수정한다)
+- Windows 일괄 빌드: `backend-clean-build.bat`, `backend-clean-build-x-test.bat`, `backend-clean-bootJar.bat`. 사용할 JDK를 지정하려면 배치 파일을 수정하지 않고 실행 전에 `JAVA_HOME`을 JDK 설치 폴더로 설정한다.
 
 ## 프론트앤드 구동 방법
 
