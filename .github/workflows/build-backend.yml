@@ -44,6 +44,7 @@ jobs:
           - { service: portal-service, gradle: build }
           - { service: reserve-check-service, gradle: build }
           - { service: reserve-item-service, gradle: build }
+          - { service: user-service, gradle: build }
 
     steps:
       - uses: actions/checkout@v7
