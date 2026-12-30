@@ -10,12 +10,14 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/chromium' })
 const page = await browser.newPage({ baseURL: origin, locale: 'ko-KR', timezoneId: 'Asia/Seoul' })
 let stage = 'join'
 let posts = 0
+let detailRequests = 0
 const streams = []
 const responses = []
 const uiErrors = []
 page.on('pageerror', error => uiErrors.push(error.name))
 page.on('request', request => {
   if (request.method() === 'POST' && request.url() === requestUrl) posts++
+  if (new URL(request.url()).pathname.match(/^\/_next\/data\/.+\/user\/reserve\/[^/]+\.json$/)) detailRequests++
   if (request.url().startsWith(relay) || request.url().includes('/requests/direct/')) streams.push(request)
 })
 page.on('response', response => {
@@ -99,6 +101,7 @@ try {
   }
   await item.screenshot({ path: '/tmp/detail.png' })
   assert.equal(posts, 1)
+  assert.equal(detailRequests, 1)
   assert.equal(uiErrors.length, 0)
   console.log(JSON.stringify({ id, attempts: streams.length, connections: connections.length, posts, detail: true }))
 } catch (error) {

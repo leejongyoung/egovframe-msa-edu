@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import sys
 from threading import Barrier
+from urllib.error import HTTPError
 from uuid import UUID
 
 from reservation import ITEM, REQUESTS, RESERVES, fetch, login, outcome, payload_for, rejected_detail
@@ -53,8 +54,18 @@ def run(scenario):
         else:
             ids = [submit(accounts[0])]
             checkpoint('in-flight')
+            # The booking is committed, but the item worker is still stopped.
+            try:
+                fetch(RESERVES + ids[0], bearer=accounts[0][0])
+            except HTTPError as error:
+                with error:
+                    outage = json.load(error)
+                    assert error.code == outage['status'] == 503 and outage['code'] == 'E503'
+                    assert outage['errors'] == [] and 'reserveItem' not in outage
+            else:
+                raise AssertionError('Unexpected partial detail during the item outage')
             ids.append(submit(accounts[1]))
-            checkpoint('offline')
+            checkpoint({'stage': 'offline', 'detail': outage['status']})
             decisions = list(pool.map(observe, zip(accounts, ids)))
             assert decisions == [True, True] and fetch(url, bearer=accounts[0][0])['inventoryQty'] == 1
             ids.append(submit(accounts[2]))

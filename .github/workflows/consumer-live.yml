@@ -1,7 +1,7 @@
-name: Live MSA browser booking and Next.js SSE reconnect
+name: Live MSA reservation detail during inventory recovery
 on:
   push:
-    branches: [test/spring7-reservation-browser]
+    branches: [test/spring7-reservation-detail]
   workflow_dispatch:
 permissions:
   contents: read
@@ -58,9 +58,9 @@ jobs:
       - name: Check SSE termination after a heartbeat and early cancellation
         working-directory: backend/reserve-request-service
         run: ./gradlew --max-workers=2 -PbootVersion='${{ matrix.boot }}' test --tests ReserveResultStreamTest --tests ReserveReplayTest --tests ReserveRequestValidationHttpTest
-      - name: Check reservation detail identifiers
+      - name: Check reservation detail recovery and API error contracts
         working-directory: backend/reserve-check-service
-        run: ./gradlew --max-workers=2 -PbootVersion='${{ matrix.boot }}' test --tests ReserveApiControllerTest
+        run: ./gradlew --max-workers=2 -PbootVersion='${{ matrix.boot }}' test --tests ReserveApiControllerTest --tests ReactiveErrorResponseTest --tests ErrorCodeTest
       - name: Check overlapping inventory transactions
         working-directory: backend/reserve-item-service
         run: ./gradlew --max-workers=2 -PbootVersion='${{ matrix.boot }}' test --tests InventoryContentionTest --tests ReserveItemServiceTest --tests ReserveItemApiControllerTest
@@ -99,6 +99,6 @@ jobs:
           assert results[0]['redelivery'] == {'initialStock': 5, 'remaining': 3, 'deducted': 2, 'approved': 1,
                                               'reconnected': True, 'browserPosts': 1, 'browserDetail': True}
           assert results[0]['race'] == {'approved': 2, 'declined': 2, 'remaining': 0, 'consumers': 2}
-          assert results[0]['recovery'] == {'approved': 3, 'declined': 0, 'remaining': 0, 'recovered': 2}
+          assert results[0]['recovery'] == {'approved': 3, 'declined': 0, 'remaining': 0, 'recovered': 2, 'outageDetail': 503}
           print('Six matching live stacks:', results[0])
           PY

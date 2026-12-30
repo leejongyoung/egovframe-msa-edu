@@ -303,7 +303,8 @@ def main(boot, jdk, folder):
                     probe('requeued')
             if not race:
                 advance()
-                assert receive() == 'offline'
+                offline = receive()
+                assert offline == {'stage': 'offline', 'detail': 503}
                 docker('kill', requester, stdout=sp.DEVNULL)
                 probe('offline')
                 docker('restart', network + '-rabbitmq', stdout=sp.DEVNULL)
@@ -328,6 +329,8 @@ def main(boot, jdk, folder):
             (key, 'approve', '1', '1', '0') for key in winners}, 'Stored bookings differ from SSE outcomes'
         summary = {'approved': len(winners), 'declined': len(events) - len(winners), 'remaining': 0}
         summary['consumers' if race else 'recovered'] = 2
+        if not race:
+            summary['outageDetail'] = offline['detail']
         print('Verified', scenario, summary, flush=True)
         return summary
 
