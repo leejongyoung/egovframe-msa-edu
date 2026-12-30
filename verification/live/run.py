@@ -141,8 +141,14 @@ def main(boot, jdk, folder):
             SELECT COUNT(*) FROM reservation.reserve WHERE reserve_id = '{rejected}';
         """)
         fields = state.split()
-        if fields != ['3', '1', '2', 'approve', '1', '1', 'ROLE_USER', '0']:
-            raise AssertionError('MySQL reservation and inventory differ from the HTTP and SSE results')
+        # User.role is persisted with EnumType.STRING, not as its Spring Security authority.
+        expected = ['3', '1', '2', 'approve', '1', '1', 'USER', '0']
+        if fields != expected:
+            labels = ['total', 'remaining', 'quantity', 'status', 'reservation', 'owner', 'role', 'rejected rows']
+            if len(fields) != len(expected):
+                raise AssertionError('Expected one approved reservation and a rejected-row count')
+            mismatches = [label for label, actual, wanted in zip(labels, fields, expected) if actual != wanted]
+            raise AssertionError('MySQL reservation mismatch: ' + ', '.join(mismatches))
         report.update(remainingStock=int(fields[1]), requested=int(fields[2]), accepted=fields[3],
                       rejectedRows=int(fields[7]))
         return report
