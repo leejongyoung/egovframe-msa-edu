@@ -1,7 +1,7 @@
-name: Live MSA inventory redelivery and portal SSE reconnect
+name: Live MSA browser booking and Next.js SSE reconnect
 on:
   push:
-    branches: [test/spring7-reservation-redelivery]
+    branches: [test/spring7-reservation-browser]
   workflow_dispatch:
 permissions:
   contents: read
@@ -64,12 +64,17 @@ jobs:
       - name: Check overlapping inventory transactions
         working-directory: backend/reserve-item-service
         run: ./gradlew --max-workers=2 -PbootVersion='${{ matrix.boot }}' test --tests InventoryContentionTest --tests ReserveItemServiceTest --tests ReserveItemApiControllerTest
-      - name: Exercise post-commit redelivery, portal reconnect, broker recovery and contention
+      - name: Exercise Chromium booking, Next.js SSE, post-commit crashes and contention
         run: python3 -B verification/live/run.py '${{ matrix.boot }}' '${{ matrix.java }}'
       - uses: actions/upload-artifact@v4
         with:
           name: live-${{ matrix.boot }}-jdk-${{ matrix.java }}
           path: backend/apigateway/build/result-*.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-${{ matrix.boot }}-jdk-${{ matrix.java }}
+          path: backend/apigateway/build/browser/*-${{ matrix.boot }}-${{ matrix.java }}.png
           if-no-files-found: error
   compare:
     needs: [stack, portal]
@@ -91,7 +96,8 @@ jobs:
               results.append(result)
           assert not cells and all(result == results[0] for result in results)
           assert results[0]['reservation']['events'] == [True, False]
-          assert results[0]['redelivery'] == {'initialStock': 5, 'remaining': 3, 'deducted': 2, 'approved': 1, 'reconnected': True}
+          assert results[0]['redelivery'] == {'initialStock': 5, 'remaining': 3, 'deducted': 2, 'approved': 1,
+                                              'reconnected': True, 'browserPosts': 1, 'browserDetail': True}
           assert results[0]['race'] == {'approved': 2, 'declined': 2, 'remaining': 0, 'consumers': 2}
           assert results[0]['recovery'] == {'approved': 3, 'declined': 0, 'remaining': 0, 'recovered': 2}
           print('Six matching live stacks:', results[0])

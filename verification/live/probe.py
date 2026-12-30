@@ -20,9 +20,11 @@ GATEWAY = 'http://apigateway:8000'
 DISCOVERY = 'http://discovery:8761/eureka/apps'
 
 
-def request(url, login=None, plain=False, timeout=8):
+def request(url, login=None, plain=False, timeout=8, bearer=None):
     headers = {'Accept': '*/*' if plain else 'application/json'}
-    if login:
+    if bearer:
+        headers['Authorization'] = 'Bearer ' + bearer
+    elif login:
         user, pwd = login
         headers['Authorization'] = 'Basic ' + b64encode(f'{user}:{os.environ[pwd]}'.encode()).decode()
     with urlopen(Request(url, headers=headers), timeout=timeout) as response:
@@ -128,7 +130,13 @@ def active_queues():
         return topics
 
 
-def event_state(stage):
+def catalogue_ready(worker, item_id, bearer):
+    # The queue can be active before Eureka routes HTTP reads to the restarted worker.
+    item = request(f'{worker}/api/v1/reserve-items/relations/{item_id}', bearer=bearer)
+    return item.get('reserveItemId') == item_id and bool(item.get('location') and item.get('categoryName'))
+
+
+def event_state(stage, bearer):
     queues = {q['name']: q for q in broker('queues')}
     orders = queues.get('reserve-request.topic.reserved')
     results = queues.get('inventory-updated.topic.reserved')
@@ -149,14 +157,19 @@ def event_state(stage):
         return matches(orders, 0, 2, 0) and matches(results, 0, 0, 0)
     if stage == 'redelivered':
         return (matches(orders, 1, 0, 0) and matches(results, 0, 1, 0)
-                and orders.get('message_stats', {}).get('redeliver', 0) >= 1)
+                and orders.get('message_stats', {}).get('redeliver', 0) >= 1
+                and catalogue_ready(GATEWAY + '/reserve-item-service', 104, bearer))
     if stage == 'outcomes':
-        return matches(orders, 1, 0, 0) and matches(results, 0, 2, 0)
+        return (matches(orders, 1, 0, 0) and matches(results, 0, 2, 0)
+                and catalogue_ready(GATEWAY + '/reserve-item-service', 103, bearer))
     if stage == 'rejoined':
         return (matches(orders, 1, 0, 0) and matches(results, 1, 0, 0)
                 and routed_to('reserve-item-service', 8090) and routed_to('reserve-request-service', 8091))
     if stage == 'replicas':
-        return matches(orders, 2, 0, 0) and matches(results, 1, 0, 0)
+        if not matches(orders, 2, 0, 0) or not matches(results, 1, 0, 0):
+            return False
+        return all(catalogue_ready(f'http://{worker}:8090', 102, bearer)
+                   for worker in ('reserve-item-service', 'reserve-item-peer'))
     raise ValueError(stage)
 
 
@@ -183,4 +196,8 @@ if __name__ == '__main__':
         booked = set(json.loads(os.environ['BOOKED']))
         ready('SSE queue disposal', lambda: not booked.intersection(q['name'] for q in broker('queues')), 35)
     else:
-        ready(stage, lambda: event_state(stage), 120 if stage in ('rejoined', 'replicas', 'outcomes', 'redelivered') else 30)
+        bearer = None
+        if stage in ('replicas', 'outcomes', 'redelivered'):
+            from reservation import login
+            bearer, _ = login()
+        ready(stage, lambda: event_state(stage, bearer), 120 if bearer or stage == 'rejoined' else 30)

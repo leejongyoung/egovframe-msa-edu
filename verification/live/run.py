@@ -19,7 +19,6 @@ ROOT = Path(__file__).resolve().parents[2]
 APPS = ['config', 'discovery', 'apigateway', *ROUTES]
 DB, BUS, TRACE, PY = 'mysql:8.4', 'rabbitmq:3.13-management', 'openzipkin/zipkin:3.4', 'python:3.13-alpine'
 MAIL = 'axllent/mailpit:v1.27.10'
-NODE = 'node:24-alpine'
 
 
 def package(name, boot):
@@ -60,7 +59,7 @@ def main(boot, jdk, folder):
     if f'version "{jdk}.' not in version:
         raise ValueError('Select the matching build JDK first')
     jvm = f'eclipse-temurin:{jdk}-jdk'
-    for image in (DB, BUS, TRACE, MAIL, PY, NODE, jvm):
+    for image in (DB, BUS, TRACE, MAIL, PY, jvm):
         if sp.run(['docker', 'image', 'inspect', image], capture_output=True).returncode:
             docker('pull', image)
     runtime = docker('run', '--rm', '--network', 'none', jvm, 'java', '--version', stdout=sp.PIPE).stdout
@@ -118,6 +117,8 @@ def main(boot, jdk, folder):
         elif name == 'discovery':
             env.update(SPRING_SECURITY_USER_NAME='registry', SPRING_SECURITY_USER_PASSWORD=credentials['EUREKA_PASSWORD'],
                        EUREKA_SERVER_USEREADONLYRESPONSECACHE='false')
+        elif name == 'reserve-check-service' and os.getenv('LOCAL_DIAGNOSTICS'):
+            args.append('--logging.level.io.github.resilience4j.circuitbreaker.internal.CircuitBreakerStateMachine=DEBUG')
         elif name == 'user-service':
             options += ['-v', f'{folder}/trust.p12:/app/trust.p12:ro']
             env['JAVA_TOOL_OPTIONS'] = '-Djavax.net.ssl.trustStore=/app/trust.p12 -Djavax.net.ssl.trustStorePassword=changeit'
@@ -193,21 +194,20 @@ def main(boot, jdk, folder):
     def probe(stage, booked=None):
         env = {**os.environ, 'BOOT': boot, 'JDK': jdk, 'MARKER': marker, 'BOOKED': json.dumps(booked),
                'EUREKA_PASSWORD': credentials['EUREKA_PASSWORD'], 'BUS_PASSWORD': credentials['BUS_PASSWORD']}
-        result = docker('run', '--rm', '-i', '--network', network, '-e', 'BOOT', '-e', 'JDK', '-e', 'MARKER',
-                        '-e', 'EUREKA_PASSWORD', '-e', 'BUS_PASSWORD', '-e', 'BOOKED', PY, 'python', '-', stage,
-                        env=env, input=Path(__file__).with_name('probe.py').read_text(), stdout=sp.PIPE)
+        result = docker('run', '--rm', '--network', network, '-e', 'BOOT', '-e', 'JDK', '-e', 'MARKER',
+                        '-e', 'EUREKA_PASSWORD', '-e', 'BUS_PASSWORD', '-e', 'BOOKED',
+                        '-v', f'{ROOT}/verification/live:/live:ro', PY, 'python', '-B', '/live/probe.py', stage,
+                        env=env, stdout=sp.PIPE)
         print(stage, result.stdout.strip(), flush=True)
         return result.stdout
 
     def redelivery():
         worker = network + '-reserve-item-service'
         requester = network + '-reserve-request-service'
-        portal = ROOT / 'frontend/portal/src/components/Reserve'
         debugger = ['docker', 'exec', '-i', '-e', 'JAVA_TOOL_OPTIONS=', worker,
                     'java', '--add-modules', 'jdk.jdi', '/app/HoldPublish.java']
-        subscriber = ['docker', 'run', '--rm', '--network', network,
-                      '-v', f'{portal}:/portal:ro', '-v', f'{ROOT}/verification/live:/live:ro',
-                      NODE, 'node', '/live/reconnect.mjs']
+        portal = network + '-portal'
+        subscriber = ['docker', 'exec', portal, 'node', '/browser/reconnect.mjs']
 
         def receive(process, expected, timeout=60):
             if not select([process.stdout], [], [], timeout)[0]:
@@ -247,9 +247,14 @@ def main(boot, jdk, folder):
         assert sql(f'''SELECT COUNT(*), SUM(r.reserve_id='{reservation_id}'), SUM(s.accepted)
                        FROM reservation.reserve r LEFT JOIN reservation.reserve_stream_result s USING (reserve_id)
                        WHERE r.reserve_item_id=104;''').split() == ['1', '1', '1']
-        assert result['decision'] and result['attempts'] >= 2 and result['connections'] >= 2
+        assert result['detail'] and result['posts'] == 1 and result['attempts'] >= 2 and result['connections'] >= 2
+        screenshots = ROOT / 'backend/apigateway/build/browser'
+        screenshots.mkdir(exist_ok=True)
+        for name in ('complete', 'detail'):
+            docker('cp', f'{portal}:/tmp/{name}.png', str(screenshots / f'{name}-{boot}-{jdk}.png'))
         print('Portal SSE attempts:', result['attempts'], 'connections:', result['connections'], flush=True)
-        return {'initialStock': 5, 'remaining': 3, 'deducted': 2, 'approved': 1, 'reconnected': True}
+        return {'initialStock': 5, 'remaining': 3, 'deducted': 2, 'approved': 1, 'reconnected': True,
+                'browserPosts': result['posts'], 'browserDetail': result['detail']}
 
     def exercise(scenario):
         race = scenario == 'race'
@@ -326,8 +331,13 @@ def main(boot, jdk, folder):
         print('Verified', scenario, summary, flush=True)
         return summary
 
+    portal_image = network + '-portal:live'
     docker('network', 'create', '--internal', network, stdout=sp.DEVNULL)
     try:
+        docker('build', '-t', portal_image, '-f', str(ROOT / 'verification/live/Portal.Dockerfile'),
+               str(ROOT / 'frontend/portal'))
+        start('portal', portal_image, {}, '--shm-size=512m',
+              '-v', f'{ROOT}/verification/live/reconnect.mjs:/browser/reconnect.mjs:ro')
         start('mysql', DB, {'MYSQL_USER': 'msaportal', 'MYSQL_DATABASE': 'msaportal',
                             'MYSQL_PASSWORD': credentials['DB_PASSWORD'], 'MYSQL_RANDOM_ROOT_PASSWORD': 'yes',
                             'TZ': 'Asia/Seoul'}, '-v', f'{ROOT}/docker-compose/mysql/init:/docker-entrypoint-initdb.d:ro',
@@ -362,6 +372,7 @@ def main(boot, jdk, folder):
             print(container[len(network)+1:], sorted(set(causes))[:10], flush=True)
             if os.getenv('LOCAL_DIAGNOSTICS'):
                 file = Path(os.environ['LOCAL_DIAGNOSTICS']) / (container[len(network)+1:] + '.log')
+                file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                 with open(file, 'w', opener=lambda path, flags: os.open(path, flags, 0o600)) as out:
                     out.write(logs.stdout + logs.stderr)
         raise
@@ -369,6 +380,8 @@ def main(boot, jdk, folder):
         if containers:
             docker('rm', '-fv', *containers, stdout=sp.DEVNULL)
         docker('network', 'rm', network, stdout=sp.DEVNULL)
+        if sp.run(['docker', 'image', 'inspect', portal_image], capture_output=True).returncode == 0:
+            docker('image', 'rm', portal_image, stdout=sp.DEVNULL)
 
 
 if __name__ == '__main__':
