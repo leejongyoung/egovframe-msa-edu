@@ -147,6 +147,9 @@ def event_state(stage):
         return matches(orders, 0, 1, 0)
     if stage == 'offline':
         return matches(orders, 0, 2, 0) and matches(results, 0, 0, 0)
+    if stage == 'redelivered':
+        return (matches(orders, 1, 0, 0) and matches(results, 0, 1, 0)
+                and orders.get('message_stats', {}).get('redeliver', 0) >= 1)
     if stage == 'outcomes':
         return matches(orders, 1, 0, 0) and matches(results, 0, 2, 0)
     if stage == 'rejoined':
@@ -180,4 +183,4 @@ if __name__ == '__main__':
         booked = set(json.loads(os.environ['BOOKED']))
         ready('SSE queue disposal', lambda: not booked.intersection(q['name'] for q in broker('queues')), 35)
     else:
-        ready(stage, lambda: event_state(stage), 120 if stage in ('rejoined', 'replicas', 'outcomes') else 30)
+        ready(stage, lambda: event_state(stage), 120 if stage in ('rejoined', 'replicas', 'outcomes', 'redelivered') else 30)

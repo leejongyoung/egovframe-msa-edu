@@ -108,6 +108,8 @@ def check():
     assert detail['reserveItem']['reserveItemId'] == 101 and detail['reserveItem']['inventoryQty'] == 1
     assert detail['userName'] == '예약검증'
     rejected_detail(ids[1], bearer)
+    # A completed stream can be opened again even for a rejected (deleted) reservation.
+    assert [outcome(reservation, bearer) for reservation in ids] == events
     return {'ids': ids, 'initialStock': item['inventoryQty'], 'events': events}
 
 

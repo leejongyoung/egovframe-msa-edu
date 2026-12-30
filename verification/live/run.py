@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 APPS = ['config', 'discovery', 'apigateway', *ROUTES]
 DB, BUS, TRACE, PY = 'mysql:8.4', 'rabbitmq:3.13-management', 'openzipkin/zipkin:3.4', 'python:3.13-alpine'
 MAIL = 'axllent/mailpit:v1.27.10'
+NODE = 'node:24-alpine'
 
 
 def package(name, boot):
@@ -59,7 +60,7 @@ def main(boot, jdk, folder):
     if f'version "{jdk}.' not in version:
         raise ValueError('Select the matching build JDK first')
     jvm = f'eclipse-temurin:{jdk}-jdk'
-    for image in (DB, BUS, TRACE, MAIL, PY, jvm):
+    for image in (DB, BUS, TRACE, MAIL, PY, NODE, jvm):
         if sp.run(['docker', 'image', 'inspect', image], capture_output=True).returncode:
             docker('pull', image)
     runtime = docker('run', '--rm', '--network', 'none', jvm, 'java', '--version', stdout=sp.PIPE).stdout
@@ -100,7 +101,11 @@ def main(boot, jdk, folder):
             port = 8090 if name == 'reserve-item-service' else 8091
             args = [f'--server.port={port}', f'--spring.application.instance_id={instance}']
         options = ['-w', '/app', '-v', f'{jars[name]}:/app/service.jar:ro']
-        if name == 'config':
+        if instance == 'reserve-item-service':
+            # Only this worker can reach its debugger. No debug port is published.
+            env['JAVA_TOOL_OPTIONS'] = '-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:5005'
+            options += ['-v', f'{ROOT}/verification/live/HoldPublish.java:/app/HoldPublish.java:ro']
+        elif name == 'config':
             env['SPRING_PROFILES_ACTIVE'] = 'native,default'
             options += ['-v', f'{ROOT}/config:/data/config:ro']
             overrides = {'egov.message': marker, 'spring.rabbitmq.username': 'bus',
@@ -152,6 +157,9 @@ def main(boot, jdk, folder):
               NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit'),
              (103, '복구 신청', 101, 'education', 3, 3,
               NOW() + INTERVAL 3 DAY, NOW() + INTERVAL 4 DAY, 'internet', 'realtime',
+              NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit'),
+             (104, '재전달 신청', 101, 'education', 5, 5,
+              NOW() + INTERVAL 3 DAY, NOW() + INTERVAL 4 DAY, 'internet', 'realtime',
               NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit');
         """)
         result = docker('run', '--rm', '--network', network,
@@ -190,6 +198,58 @@ def main(boot, jdk, folder):
                         env=env, input=Path(__file__).with_name('probe.py').read_text(), stdout=sp.PIPE)
         print(stage, result.stdout.strip(), flush=True)
         return result.stdout
+
+    def redelivery():
+        worker = network + '-reserve-item-service'
+        requester = network + '-reserve-request-service'
+        portal = ROOT / 'frontend/portal/src/components/Reserve'
+        debugger = ['docker', 'exec', '-i', '-e', 'JAVA_TOOL_OPTIONS=', worker,
+                    'java', '--add-modules', 'jdk.jdi', '/app/HoldPublish.java']
+        subscriber = ['docker', 'run', '--rm', '--network', network,
+                      '-v', f'{portal}:/portal:ro', '-v', f'{ROOT}/verification/live:/live:ro',
+                      NODE, 'node', '/live/reconnect.mjs']
+
+        def receive(process, expected, timeout=60):
+            if not select([process.stdout], [], [], timeout)[0]:
+                raise TimeoutError('Waiting for ' + expected)
+            line = process.stdout.readline().strip()
+            if not line or (expected != 'result' and line != expected):
+                raise RuntimeError('Failed to observe ' + expected)
+            return line
+
+        def verify_stock(status):
+            rows = sql('''SELECT i.inventory_qty, d.reserve_qty, d.accepted, r.reserve_status_id
+                          FROM reserve_item i JOIN reserve_inventory_result d USING (reserve_item_id)
+                          JOIN reservation.reserve r ON r.reserve_id=d.reserve_id AND r.reserve_item_id=i.reserve_item_id
+                          WHERE i.reserve_item_id=104;''')
+            assert rows.split() == ['3', '2', '1', status], 'Unexpected stock or booking state at ' + status
+
+        with sp.Popen(debugger, stdin=sp.PIPE, stdout=sp.PIPE, text=True) as barrier:
+            receive(barrier, 'armed')
+            with sp.Popen(subscriber, stdout=sp.PIPE, text=True) as client:
+                receive(barrier, 'committed')
+                receive(client, 'connected')
+                probe('in-flight')
+                verify_stock('request')
+                docker('kill', requester, worker, stdout=sp.DEVNULL)
+                probe('requeued')
+                verify_stock('request')
+                docker('start', worker, stdout=sp.DEVNULL)
+                probe('redelivered')
+                verify_stock('request')
+                docker('start', requester, stdout=sp.DEVNULL)
+                probe('rejoined')
+                result = json.loads(receive(client, 'result', 200))
+            assert client.returncode == 0
+        reservation_id = str(UUID(result['id']))
+        probe('disposed', [reservation_id])
+        verify_stock('approve')
+        assert sql(f'''SELECT COUNT(*), SUM(r.reserve_id='{reservation_id}'), SUM(s.accepted)
+                       FROM reservation.reserve r LEFT JOIN reservation.reserve_stream_result s USING (reserve_id)
+                       WHERE r.reserve_item_id=104;''').split() == ['1', '1', '1']
+        assert result['decision'] and result['attempts'] >= 2 and result['connections'] >= 2
+        print('Portal SSE attempts:', result['attempts'], 'connections:', result['connections'], flush=True)
+        return {'initialStock': 5, 'remaining': 3, 'deducted': 2, 'approved': 1, 'reconnected': True}
 
     def exercise(scenario):
         race = scenario == 'race'
@@ -286,6 +346,7 @@ def main(boot, jdk, folder):
         evidence = json.loads(probe('all'))
         evidence['reservation'] = reservation()
         print('Verified reservation:', evidence['reservation'], flush=True)
+        evidence['redelivery'] = redelivery()
         evidence['recovery'] = exercise('recovery')
         evidence['race'] = exercise('race')
         for container in containers:
