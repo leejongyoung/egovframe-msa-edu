@@ -1,0 +1,88 @@
+name: Consumer JSON contracts
+
+on:
+  push:
+    branches: [test/spring7-consumer-contracts]
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [17, 21, 25]
+        boot: ['4.1.4', '4.2.1']
+    env:
+      BOOT: ${{ matrix.boot }}
+      # test 설정은 유지하고 Logback은 외부 Logstash 대신 콘솔만 사용합니다.
+      SPRING_PROFILES_INCLUDE: default
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: ${{ matrix.java }}
+          distribution: temurin
+          cache: gradle
+
+      - name: Run HTTP and JSON contracts and check Java 17 bytecode
+        working-directory: backend
+        shell: python
+        run: |
+          import os
+          import subprocess
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          suites = {
+              'board-service': {'BoardJsonContractTest': 2, 'BoardAuthorizationHttpTest': 4},
+              'portal-service': {'PortalJsonContractTest': 2, 'PortalAuthorizationHttpTest': 3},
+              'user-service': {
+                  'UserJsonContractTest': 5, 'UserServiceSecurityHttpTest': 11,
+                  'UserServiceTest': 4, 'UserServiceLoginCallbackTest': 2, 'UserServiceFindPasswordLogTest': 2,
+              },
+          }
+          failed = False
+          for service, expected in suites.items():
+              cmd = ['./gradlew', '-PbootVersion=' + os.environ['BOOT'], 'test']
+              for name in expected:
+                  cmd.extend(['--tests', name])
+              result = subprocess.run(cmd, cwd=service)
+              failed |= result.returncode != 0
+              build = Path(service) / 'build'
+              counts = {}
+              for report in build.glob('test-results/test/TEST-*.xml'):
+                  xml = ElementTree.parse(report)
+                  suite = xml.getroot()
+                  name = suite.attrib['name'].rsplit('.', 1)[-1]
+                  counts[name] = int(suite.attrib['tests'])
+                  failed |= any(int(suite.attrib[key]) for key in ('failures', 'errors', 'skipped'))
+                  # SQL과 HTTP 로그는 아티팩트에 포함하지 않습니다.
+                  for output in suite.findall('system-out') + suite.findall('system-err'):
+                      suite.remove(output)
+                  target = Path('contracts') / service / report.name
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  xml.write(target, encoding='utf-8', xml_declaration=True)
+              print(service, 'JUnit:', counts, flush=True)
+              failed |= any(counts.get(name, 0) < minimum for name, minimum in expected.items())
+
+              class_count = 0
+              for path in (build / 'classes/java/main').rglob('*.class'):
+                  class_count += 1
+                  with path.open('rb') as stream:
+                      if int.from_bytes(stream.read(8)[6:8], 'big') != 61:
+                          print('Not a Java 17 class:', path)
+                          failed = True
+              failed |= not class_count
+              print(service, 'Application classes:', class_count)
+          if failed:
+              raise SystemExit('Incomplete or failed consumer contract run')
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: consumer-json-${{ matrix.boot }}-jdk-${{ matrix.java }}
+          path: backend/contracts/*/TEST-*.xml
+          if-no-files-found: error
