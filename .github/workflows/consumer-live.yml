@@ -1,0 +1,54 @@
+name: Live MSA consumers
+on:
+  push:
+    branches: [test/spring7-live-consumer]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stack:
+    if: github.repository == 'leejongyoung/egovframe-msa-edu'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['17', '21', '25']
+        boot: ['4.1.4', '4.2.1']
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: gradle
+      - name: Build, start and verify the isolated services
+        run: python3 -B verification/live/run.py '${{ matrix.boot }}' '${{ matrix.java }}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-${{ matrix.boot }}-jdk-${{ matrix.java }}
+          path: backend/apigateway/build/result-*.json
+          if-no-files-found: error
+  compare:
+    needs: stack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: live-*
+          merge-multiple: true
+      - name: Compare operations and successful probes
+        run: |
+          python3 - <<'PY'
+          import itertools, json, pathlib
+          cells = set(itertools.product(['4.1.4', '4.2.1'], ['17', '21', '25']))
+          results = []
+          for path in pathlib.Path('.').glob('result-*.json'):
+              result = json.loads(path.read_text())
+              cells.remove((result.pop('boot'), result.pop('jdk')))
+              results.append(result)
+          assert not cells and all(result == results[0] for result in results)
+          print('Six matching live stacks:', results[0])
+          PY
