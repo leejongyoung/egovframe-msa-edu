@@ -69,6 +69,16 @@ def broker(path):
     return request('http://rabbitmq:15672/api/' + path, ('bus', 'BUS_PASSWORD'))
 
 
+def routed_to(name, port):
+    via = GATEWAY + '/' + name
+    if not healthy(via):
+        return False
+    info = request(via + '/actuator/health-info', plain=True)
+    return ('GET ' + name.replace('-', ' ').title() + ' on' in info
+            and 'local.server.port :' + str(port) in info
+            and 'egov.message :' + os.environ['MARKER'] in info)
+
+
 def check_all():
     names = set(ROUTES) | {'apigateway'}
     def registered():
@@ -85,11 +95,7 @@ def check_all():
         via = GATEWAY + '/' + name
         print('Checking', name, file=sys.stderr)
         ready(name + ' health', lambda: healthy(direct), 45)
-        ready(name + ' via gateway', lambda: healthy(via))
-        info = request(via + '/actuator/health-info', plain=True)
-        assert 'GET ' + name.replace('-', ' ').title() + ' on' in info, name
-        assert 'local.server.port :' + str(ports[name]) in info, name
-        assert 'egov.message :' + os.environ['MARKER'] in info, name
+        ready(name + ' via gateway', lambda: routed_to(name, ports[name]))
         # The first request builds the OpenAPI model before returning any bytes.
         doc = request(via + '/v3/api-docs', timeout=30)
         local = request(direct + '/v3/api-docs')
@@ -145,7 +151,7 @@ def event_state(stage):
         return matches(orders, 1, 0, 0) and matches(results, 0, 2, 0)
     if stage == 'rejoined':
         return (matches(orders, 1, 0, 0) and matches(results, 1, 0, 0)
-                and healthy(GATEWAY + '/reserve-item-service') and healthy(GATEWAY + '/reserve-request-service'))
+                and routed_to('reserve-item-service', 8090) and routed_to('reserve-request-service', 8091))
     if stage == 'replicas':
         return matches(orders, 2, 0, 0) and matches(results, 1, 0, 0)
     raise ValueError(stage)

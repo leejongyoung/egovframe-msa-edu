@@ -94,9 +94,12 @@ def main(boot, jdk, folder):
         instance = replica or name
         args = []
         if name in ('reserve-item-service', 'reserve-request-service'):
-            # The shared config resolves the registry URL from eureka.instance.hostname.
-            # Keep that host and use the container IP for each fixed-port service instance.
-            args = ['--server.port=8090', f'--eureka.instance.instance-id={instance}']
+            # Docker can reuse a killed container's IP for a different service. Advertise
+            # stable DNS aliases and keep the registry URL independent of the advertised host.
+            port = 8090 if name == 'reserve-item-service' else 8091
+            args = [f'--server.port={port}', f'--eureka.instance.instance-id={instance}',
+                    '--eureka.instance.prefer-ip-address=false', f'--eureka.instance.hostname={instance}',
+                    '--eureka.client.service-url.defaultZone=http://${EUREKA_USERNAME}:${EUREKA_PASSWORD}@discovery:8761/eureka']
         options = ['-w', '/app', '-v', f'{jars[name]}:/app/service.jar:ro']
         if name == 'config':
             env['SPRING_PROFILES_ACTIVE'] = 'native,default'
