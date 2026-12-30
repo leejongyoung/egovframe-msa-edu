@@ -6,6 +6,28 @@ on:
 permissions:
   contents: read
 jobs:
+  portal:
+    if: github.repository == 'leejongyoung/egovframe-msa-edu'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend/portal
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/portal/package-lock.json
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check reconnect, cancellation and terminal callbacks
+        run: |
+          node_modules/.bin/jest --runInBand --runTestsByPath \
+            src/components/Reserve/__tests__/reservationStream.test.ts \
+            src/components/Reserve/__tests__/ReserveEventSource.test.tsx
   stack:
     if: github.repository == 'leejongyoung/egovframe-msa-edu'
     runs-on: ubuntu-latest
@@ -50,7 +72,7 @@ jobs:
           path: backend/apigateway/build/result-*.json
           if-no-files-found: error
   compare:
-    needs: stack
+    needs: [stack, portal]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v5
