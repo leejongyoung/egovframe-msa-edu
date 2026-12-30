@@ -12,6 +12,7 @@ import org.springframework.r2dbc.connection.init.CompositeDatabasePopulator;
 import org.springframework.r2dbc.connection.init.ConnectionFactoryInitializer;
 import org.springframework.r2dbc.connection.init.ResourceDatabasePopulator;
 
+import io.r2dbc.h2.H2ConnectionFactoryProvider;
 import io.r2dbc.spi.ConnectionFactory;
 
 @Profile("test")
@@ -23,8 +24,8 @@ public class R2dbcConfig {
         // ConnectionFactoryBuilder 로 만들어 Boot 의 DB 타입 판별(options-capable)을 지원하고,
         // 컨텍스트마다 독립된 인메모리 DB 를 사용한다.
         return ConnectionFactoryBuilder
-                .withUrl("r2dbc:h2:mem:///reserve-request-" + UUID.randomUUID()
-                        + "?DB_CLOSE_DELAY=-1&MODE=MySQL&CASE_INSENSITIVE_IDENTIFIERS=TRUE")
+                .withUrl("r2dbc:h2:mem:///reserve-request-" + UUID.randomUUID() + "?DB_CLOSE_DELAY=-1&MODE=MySQL")
+                .configure(options -> options.option(H2ConnectionFactoryProvider.OPTIONS, "CASE_INSENSITIVE_IDENTIFIERS=TRUE"))
                 .build();
     }
 
