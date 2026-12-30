@@ -7,6 +7,7 @@ import re
 import secrets
 import subprocess as sp
 import tempfile
+from uuid import UUID
 from concurrent.futures import ThreadPoolExecutor
 from zipfile import ZipFile
 
@@ -108,11 +109,49 @@ def main(boot, jdk, folder):
         start(name, jvm, env, *options, command=['java', '-XX:ActiveProcessorCount=2', '-XX:TieredStopAtLevel=1', '-Xms64m', '-Xmx440m',
                                                 '-Xss512k', '-jar', 'service.jar'])
 
-    def probe(stage):
-        env = {**os.environ, 'BOOT': boot, 'JDK': jdk, 'MARKER': marker,
+    def sql(statement):
+        return docker('exec', '-i', network + '-mysql', 'sh', '-ec',
+                      'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -h127.0.0.1 -u"$MYSQL_USER" --default-character-set=utf8mb4 -BN msaportal',
+                      input=statement, stdout=sp.PIPE).stdout.strip()
+
+    def reservation():
+        # Only seed the catalogue. Registration, login and reservation go through the gateway.
+        sql("""
+            INSERT INTO location(location_id, location_name) VALUES (101, '교육장');
+            INSERT INTO reserve_item(reserve_item_id, reserve_item_name, location_id, category_id,
+              total_qty, inventory_qty, operation_start_date, operation_end_date, reserve_method_id,
+              reserve_means_id, request_start_date, request_end_date, selection_means_id, target_id)
+            VALUES (101, '소비 계약 교육', 101, 'education', 3, 3,
+              NOW() + INTERVAL 3 DAY, NOW() + INTERVAL 4 DAY, 'internet', 'realtime',
+              NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit');
+        """)
+        result = docker('run', '--rm', '--network', network,
+                        '-v', f'{ROOT}/verification/live:/live:ro', PY, 'python', '-B', '/live/reservation.py',
+                        stdout=sp.PIPE)
+        report = json.loads(result.stdout)
+        booked = report.pop('ids')
+        approved, rejected = map(UUID, booked)
+        probe('disposed', booked)
+        state = sql(f"""
+            SELECT i.total_qty, i.inventory_qty, r.reserve_qty, r.reserve_status_id,
+                   r.reserve_id = '{approved}', r.user_id = r.created_by, u.role_id
+            FROM reserve_item i JOIN reservation.reserve r USING (reserve_item_id)
+            JOIN user u ON u.user_id = r.user_id
+            WHERE i.reserve_item_id = 101;
+            SELECT COUNT(*) FROM reservation.reserve WHERE reserve_id = '{rejected}';
+        """)
+        fields = state.split()
+        if fields != ['3', '1', '2', 'approve', '1', '1', 'ROLE_USER', '0']:
+            raise AssertionError('MySQL reservation and inventory differ from the HTTP and SSE results')
+        report.update(remainingStock=int(fields[1]), requested=int(fields[2]), accepted=fields[3],
+                      rejectedRows=int(fields[7]))
+        return report
+
+    def probe(stage, booked=None):
+        env = {**os.environ, 'BOOT': boot, 'JDK': jdk, 'MARKER': marker, 'BOOKED': json.dumps(booked),
                'EUREKA_PASSWORD': credentials['EUREKA_PASSWORD'], 'BUS_PASSWORD': credentials['BUS_PASSWORD']}
         result = docker('run', '--rm', '-i', '--network', network, '-e', 'BOOT', '-e', 'JDK', '-e', 'MARKER',
-                        '-e', 'EUREKA_PASSWORD', '-e', 'BUS_PASSWORD', PY, 'python', '-', stage,
+                        '-e', 'EUREKA_PASSWORD', '-e', 'BUS_PASSWORD', '-e', 'BOOKED', PY, 'python', '-', stage,
                         env=env, input=Path(__file__).with_name('probe.py').read_text(), stdout=sp.PIPE)
         print(stage, result.stdout.strip(), flush=True)
         return result.stdout
@@ -128,20 +167,20 @@ def main(boot, jdk, folder):
         start('zipkin', TRACE, {'JAVA_OPTS': '-XX:ActiveProcessorCount=2 -Xmx256m'})
         mail_password = start_mail(start, folder)
         probe('infra')
-        docker('exec', network + '-mysql', 'sh', '-ec',
-               'MYSQL_PWD="$MYSQL_PASSWORD" mysql -h127.0.0.1 -u"$MYSQL_USER" -N -e "SELECT board_no FROM msaportal.board WHERE board_no=1; SHOW TABLES IN reservation"',
-               stdout=sp.DEVNULL)
+        sql('SELECT board_no FROM board WHERE board_no=1; SELECT reserve_id FROM reservation.reserve LIMIT 1;')
         for name in APPS[:3]:
             launch(name)
             probe(name)
         with ThreadPoolExecutor(max_workers=3) as workers:
             list(workers.map(launch, ROUTES))
-        evidence = probe('all')
+        evidence = json.loads(probe('all'))
+        evidence['reservation'] = reservation()
+        print('Verified reservation:', evidence['reservation'], flush=True)
         for container in containers:
             if docker('inspect', '-f', '{{.State.Running}}', container, stdout=sp.PIPE).stdout.strip() != 'true':
                 raise RuntimeError('Stopped container: ' + container)
         output = ROOT / 'backend' / 'apigateway' / 'build' / f'result-{boot}-{jdk}.json'
-        output.write_text(evidence)
+        output.write_text(json.dumps(evidence, sort_keys=True) + '\n')
     except Exception:
         # Do not upload raw logs, configuration responses, credentials or SQL records.
         for container in containers:

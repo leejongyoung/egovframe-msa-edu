@@ -1,7 +1,7 @@
-name: Live MSA consumers
+name: Live MSA reservation lifecycle
 on:
   push:
-    branches: [test/spring7-live-consumer]
+    branches: [test/spring7-reservation-consumer]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,7 +33,13 @@ jobs:
             (cd "backend/$service-service" && ./gradlew --max-workers=2 -PbootVersion="$BOOT" test \
               --tests "${service^}AuthorizationHttpTest" --tests "${service^}JsonContractTest")
           done
-      - name: Build, start and verify the isolated services
+      - name: Check SSE termination after a heartbeat and early cancellation
+        working-directory: backend/reserve-request-service
+        run: ./gradlew --max-workers=2 -PbootVersion='${{ matrix.boot }}' test --tests ReserveResultStreamTest
+      - name: Check reservation detail identifiers
+        working-directory: backend/reserve-check-service
+        run: ./gradlew --max-workers=2 -PbootVersion='${{ matrix.boot }}' test --tests ReserveApiControllerTest
+      - name: Check real reservation, inventory and SSE through the live gateway
         run: python3 -B verification/live/run.py '${{ matrix.boot }}' '${{ matrix.java }}'
       - uses: actions/upload-artifact@v4
         with:
@@ -59,5 +65,6 @@ jobs:
               cells.remove((result.pop('boot'), result.pop('jdk')))
               results.append(result)
           assert not cells and all(result == results[0] for result in results)
+          assert results[0]['reservation']['events'] == [True, False]
           print('Six matching live stacks:', results[0])
           PY

@@ -20,12 +20,12 @@ GATEWAY = 'http://apigateway:8000'
 DISCOVERY = 'http://discovery:8761/eureka/apps'
 
 
-def request(url, login=None, plain=False):
+def request(url, login=None, plain=False, timeout=8):
     headers = {'Accept': '*/*' if plain else 'application/json'}
     if login:
         user, pwd = login
         headers['Authorization'] = 'Basic ' + b64encode(f'{user}:{os.environ[pwd]}'.encode()).decode()
-    with urlopen(Request(url, headers=headers), timeout=8) as response:
+    with urlopen(Request(url, headers=headers), timeout=timeout) as response:
         if response.status != 200 or response.geturl() != url:
             raise ValueError(f'unexpected response to {url}: {response.status}')
         if plain:
@@ -90,7 +90,8 @@ def check_all():
         assert 'GET ' + name.replace('-', ' ').title() + ' on' in info, name
         assert 'local.server.port :' + str(ports[name]) in info, name
         assert 'egov.message :' + os.environ['MARKER'] in info, name
-        doc = request(via + '/v3/api-docs')
+        # The first request builds the OpenAPI model before returning any bytes.
+        doc = request(via + '/v3/api-docs', timeout=30)
         local = request(direct + '/v3/api-docs')
         assert doc['openapi'].startswith('3.') and doc['paths'] == local['paths'], name
         assert doc.get('components') == local.get('components'), name
@@ -103,7 +104,7 @@ def check_all():
                                     ('portal-service', 'contents', 'content', '소개')]:
         url = f'/{name}/api/v1/{path}/1'
         print('Reading', url, file=sys.stderr)
-        result = request(GATEWAY + url)
+        result = request(GATEWAY + url, timeout=30)
         assert result[field + 'No'] == 1 and result[field + 'Name'] == title, name
     swagger = request(GATEWAY + '/v3/api-docs/swagger-config')
     assert sorted(u['url'] for u in swagger['urls']) == sorted('/' + n + '/v3/api-docs' for n in ROUTES)
@@ -140,3 +141,6 @@ if __name__ == '__main__':
         ready('apigateway', lambda: healthy(GATEWAY))
     elif stage == 'all':
         check_all()
+    elif stage == 'disposed':
+        booked = set(json.loads(os.environ['BOOKED']))
+        ready('SSE queue disposal', lambda: not booked.intersection(q['name'] for q in broker('queues')), 35)
