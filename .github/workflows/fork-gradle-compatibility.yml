@@ -31,7 +31,7 @@ jobs:
           for build in backend/*/build.gradle; do
             service=${build%/*}
             echo "::group::$service"
-            if (cd "$service" && "$wrapper" clean build --warning-mode all); then
+            if (cd "$service" && "$wrapper" --no-daemon clean build --warning-mode all); then
               echo "- $service: PASS" >> "$GITHUB_STEP_SUMMARY"
             else
               echo "- $service: FAIL" >> "$GITHUB_STEP_SUMMARY"
