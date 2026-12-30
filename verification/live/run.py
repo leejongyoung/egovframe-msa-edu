@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from zipfile import ZipFile
 
 from probe import ROUTES, ready
+from results_db import prune, upgrade
 
 ROOT = Path(__file__).resolve().parents[2]
 APPS = ['config', 'discovery', 'apigateway', *ROUTES]
@@ -143,7 +144,7 @@ def main(boot, jdk, folder):
         if session.returncode:
             raise RuntimeError('Inventory test lock session failed')
 
-    def reservation():
+    def seed():
         # Only seed the catalogue. Registration, login and reservation go through the gateway.
         sql("""
             INSERT INTO location(location_id, location_name) VALUES (101, '교육장');
@@ -161,8 +162,45 @@ def main(boot, jdk, folder):
               NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit'),
              (104, '재전달 신청', 101, 'education', 5, 5,
               NOW() + INTERVAL 3 DAY, NOW() + INTERVAL 4 DAY, 'internet', 'realtime',
+              NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit'),
+             (105, '보관 기간 검증', 101, 'education', 3, 3,
+              NOW() + INTERVAL 3 DAY, NOW() + INTERVAL 4 DAY, 'internet', 'realtime',
               NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit');
         """)
+
+    def retention():
+        # First bookings in a fresh broker: require acknowledgements for both deliveries on both queues.
+        cmd = ['docker', 'run', '--rm', '-i', '--network', network, '-e', 'BUS_PASSWORD',
+               '-v', f'{ROOT}/verification/live:/live:ro', PY, 'python', '-Bu', '/live/retention.py']
+        with sp.Popen(cmd, stdin=sp.PIPE, stdout=sp.PIPE, text=True,
+                      env={**os.environ, 'BUS_PASSWORD': credentials['BUS_PASSWORD']}) as client:
+            approved, rejected = map(UUID, json.loads(client.stdout.readline()))
+            probe('disposed', [str(approved), str(rejected)])
+            pair = f"('{approved}','{rejected}')"
+            assert prune(sql, 30) == 0
+            sql(f'''UPDATE reservation.reserve_stream_result SET recorded_at=NOW(6) - INTERVAL 31 DAY
+                    WHERE reserve_id IN {pair};''')
+            assert prune(sql, 30) == 2
+            removed = prune(sql, 30, apply=True)
+            assert removed == 2 and prune(sql, 30, apply=True) == 0
+            # Enough stock for either old request to succeed if the ledger were lost.
+            sql('UPDATE reserve_item SET inventory_qty=3 WHERE reserve_item_id=105 AND inventory_qty=1;')
+            client.stdin.write('pruned\n')
+            client.stdin.flush()
+            result = json.loads(client.stdout.readline())
+        assert client.returncode == 0
+        state = sql(f'''SELECT COUNT(*) FROM reservation.reserve_stream_result WHERE reserve_id IN {pair};
+                        SELECT COUNT(*), SUM(reserve_id='{approved}' AND accepted=1),
+                               SUM(reserve_id='{rejected}' AND accepted=0)
+                        FROM reserve_inventory_result WHERE reserve_item_id=105;
+                        SELECT COUNT(*), SUM(reserve_id='{approved}' AND reserve_status_id='approve')
+                        FROM reservation.reserve WHERE reserve_item_id=105;''')
+        assert state.split() == ['0', '2', '1', '1', '1', '1']
+        result.update(removed=removed, keptDecisions=2)
+        print('Verified retention:', result, flush=True)
+        return result
+
+    def reservation():
         result = docker('run', '--rm', '--network', network,
                         '-v', f'{ROOT}/verification/live:/live:ro', PY, 'python', '-B', '/live/reservation.py',
                         stdout=sp.PIPE)
@@ -357,6 +395,9 @@ def main(boot, jdk, folder):
         with ThreadPoolExecutor(max_workers=3) as workers:
             list(workers.map(launch, ROUTES))
         evidence = json.loads(probe('all'))
+        assert upgrade(sql) == [], 'Initial MySQL schema needs migration'
+        seed()
+        evidence['retention'] = retention()
         evidence['reservation'] = reservation()
         print('Verified reservation:', evidence['reservation'], flush=True)
         evidence['redelivery'] = redelivery()

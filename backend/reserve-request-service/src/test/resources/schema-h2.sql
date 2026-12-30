@@ -1,8 +1,10 @@
 CREATE TABLE IF NOT EXISTS reserve_stream_result (
     reserve_id VARCHAR(255) PRIMARY KEY,
     user_id VARCHAR(255) NOT NULL,
-    accepted BOOLEAN NOT NULL
+    accepted BOOLEAN NOT NULL,
+    recorded_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 );
+CREATE INDEX IF NOT EXISTS stream_expiry ON reserve_stream_result (recorded_at, reserve_id);
 
 -- reserve Table Create SQL
 CREATE TABLE IF NOT EXISTS  reserve

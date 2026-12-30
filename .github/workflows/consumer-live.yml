@@ -1,11 +1,25 @@
-name: Live MSA reservation detail during inventory recovery
+name: Live MSA reservation migration and retention
 on:
   push:
-    branches: [test/spring7-reservation-detail]
+    branches: [test/spring7-reservation-retention]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  database:
+    if: github.repository == 'leejongyoung/egovframe-msa-edu'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        mysql: ['5.7', '8.4']
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Rehearse migration, partial DDL recovery and bounded cleanup
+        run: python3 -B verification/live/results_db.py '${{ matrix.mysql }}'
   portal:
     if: github.repository == 'leejongyoung/egovframe-msa-edu'
     runs-on: ubuntu-latest
@@ -77,7 +91,7 @@ jobs:
           path: backend/apigateway/build/browser/*-${{ matrix.boot }}-${{ matrix.java }}.png
           if-no-files-found: error
   compare:
-    needs: [stack, portal]
+    needs: [stack, portal, database]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v5
@@ -96,6 +110,7 @@ jobs:
               results.append(result)
           assert not cells and all(result == results[0] for result in results)
           assert results[0]['reservation']['events'] == [True, False]
+          assert results[0]['retention'] == {'removed': 2, 'keptDecisions': 2, 'lateDeliveries': 2, 'remaining': 3}
           assert results[0]['redelivery'] == {'initialStock': 5, 'remaining': 3, 'deducted': 2, 'approved': 1,
                                               'reconnected': True, 'browserPosts': 1, 'browserDetail': True}
           assert results[0]['race'] == {'approved': 2, 'declined': 2, 'remaining': 0, 'consumers': 2}
