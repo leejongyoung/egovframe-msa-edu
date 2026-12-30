@@ -644,6 +644,15 @@ CREATE TABLE `reserve_item` (
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COMMENT='예약 물품';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
+CREATE TABLE IF NOT EXISTS reserve_inventory_result
+(
+    reserve_id       VARCHAR(255) NOT NULL,
+    reserve_item_id  BIGINT       NOT NULL,
+    reserve_qty      INT          NOT NULL,
+    accepted         BOOLEAN      NOT NULL,
+    PRIMARY KEY (reserve_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='예약별 재고 처리 결과';
+
 
 --
 -- Table structure for table `role`

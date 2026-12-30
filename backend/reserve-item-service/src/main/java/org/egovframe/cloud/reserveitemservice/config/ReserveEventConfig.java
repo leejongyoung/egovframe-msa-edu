@@ -46,15 +46,19 @@ public class ReserveEventConfig {
     Consumer<ReserveSaveRequestDto> reserveRequest() {
         return request -> {
             // RabbitMQ 리스너가 트랜잭션 완료 전에 메시지를 확인 처리하지 않도록 기다립니다.
-            Boolean updated = reserveItemService.reserveInventory(request.getReserveItemId(), request.getReserveQty())
+            String reserveId = request.getReserveId();
+            Boolean updated = reserveItemService.reserveInventory(reserveId, request.getReserveItemId(), request.getReserveQty())
                     .block();
-            RequestMessage result = RequestMessage.builder().reserveId(request.getReserveId())
-                    .isItemUpdated(updated).build();
-            if (!streamBridge.send("inventoryUpdated-out-0", MessageBuilder.withPayload(result)
-                    .setHeader("reserveUUID", request.getReserveId()).build())) {
-                throw new IllegalStateException("Inventory result was not accepted");
-            }
+            publishResult(reserveId, updated);
         };
+    }
+
+    private void publishResult(String reserveId, Boolean updated) {
+        RequestMessage result = RequestMessage.builder().reserveId(reserveId).isItemUpdated(updated).build();
+        if (!streamBridge.send("inventoryUpdated-out-0", MessageBuilder.withPayload(result)
+                .setHeader("reserveUUID", reserveId).build())) {
+            throw new IllegalStateException("Inventory result was not accepted");
+        }
     }
 
 }

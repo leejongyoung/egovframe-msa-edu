@@ -3,7 +3,6 @@ package org.egovframe.cloud.reserverequestservice.config;
 import java.util.function.Consumer;
 
 import org.egovframe.cloud.common.config.GlobalConstant;
-import org.egovframe.cloud.reserverequestservice.domain.ReserveStatus;
 import org.egovframe.cloud.reserverequestservice.service.ReserveService;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -46,16 +45,11 @@ public class ReserveEventConfig {
     @Bean
     Consumer<Message<RequestMessage>> inventoryUpdated() {
         return message -> {
-            // 최종 상태가 저장된 뒤에만 예약별 SSE 결과를 전달합니다.
-            if (message.getPayload().getIsItemUpdated()) {
-                reserveService.updateStatus(message.getPayload().getReserveId(), ReserveStatus.APPROVE).block();
-            } else {
-                reserveService.delete(message.getPayload().getReserveId()).block();
+            RequestMessage result = message.getPayload();
+            if (reserveService.recordResult(result.getReserveId(), result.getIsItemUpdated()).block()) {
+                rabbitTemplate(connectionFactory).convertAndSend(GlobalConstant.SUCCESS_OR_NOT_EX_NAME,
+                        result.getReserveId(), result.getIsItemUpdated());
             }
-
-            RabbitTemplate rabbitTemplate = rabbitTemplate(connectionFactory);
-            rabbitTemplate.convertAndSend(GlobalConstant.SUCCESS_OR_NOT_EX_NAME,
-                    message.getPayload().getReserveId(), message.getPayload().getIsItemUpdated());
         };
     }
 

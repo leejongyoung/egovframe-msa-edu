@@ -1,3 +1,9 @@
+CREATE TABLE IF NOT EXISTS reserve_stream_result (
+    reserve_id VARCHAR(255) PRIMARY KEY,
+    user_id VARCHAR(255) NOT NULL,
+    accepted BOOLEAN NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- reserve Table Create SQL
 CREATE TABLE IF NOT EXISTS  reserve
 (

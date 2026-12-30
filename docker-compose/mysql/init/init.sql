@@ -16,6 +16,12 @@ use reservation;
 /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
+CREATE TABLE IF NOT EXISTS reserve_stream_result (
+    reserve_id VARCHAR(255) PRIMARY KEY,
+    user_id VARCHAR(255) NOT NULL,
+    accepted BOOLEAN NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 DROP TABLE IF EXISTS `reserve`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8 */;
@@ -691,6 +697,15 @@ CREATE TABLE `reserve_item` (
   CONSTRAINT `FK_reserve_item_location_id` FOREIGN KEY (`location_id`) REFERENCES `location` (`location_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=1 DEFAULT CHARSET=utf8mb4 COMMENT='예약 물품';
 /*!40101 SET character_set_client = @saved_cs_client */;
+
+CREATE TABLE IF NOT EXISTS reserve_inventory_result
+(
+    reserve_id       VARCHAR(255) NOT NULL,
+    reserve_item_id  BIGINT       NOT NULL,
+    reserve_qty      INT          NOT NULL,
+    accepted         BOOLEAN      NOT NULL,
+    PRIMARY KEY (reserve_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='예약별 재고 처리 결과';
 
 
 --

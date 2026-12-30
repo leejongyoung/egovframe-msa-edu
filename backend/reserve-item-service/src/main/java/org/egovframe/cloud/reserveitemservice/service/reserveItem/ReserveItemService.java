@@ -2,6 +2,7 @@ package org.egovframe.cloud.reserveitemservice.service.reserveItem;
 
 import java.util.Collection;
 import java.util.Map;
+import java.util.Optional;
 
 import org.egovframe.cloud.reactive.service.ReactiveAbstractService;
 import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveItemListResponseDto;
@@ -13,10 +14,12 @@ import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveItemSav
 import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveItemUpdateRequestDto;
 import org.egovframe.cloud.reserveitemservice.domain.reserveItem.ReserveItem;
 import org.egovframe.cloud.reserveitemservice.domain.reserveItem.ReserveItemRepository;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
@@ -160,17 +163,31 @@ public class ReserveItemService extends ReactiveAbstractService {
     }
 
     /**
-     * 예약 신청(사용자) 시 재고 변경
-     *
-     * @param reserveItemId
-     * @param reserveQty
-     * @return
+     * 물품 잠금을 얻은 뒤 최신 처리 결과를 확인합니다. 재전송 시에는 현재 재고와 무관하게 최초 결과를 반환합니다.
      */
-    public Mono<Boolean> reserveInventory(Long reserveItemId, Integer reserveQty) {
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Mono<Boolean> reserveInventory(String reserveId, Long reserveItemId, Integer reserveQty) {
         return reserveItemRepository.findForInventoryUpdate(reserveItemId)
-                .filter(item -> "valid".equals(item.validate(reserveQty)))
-                .flatMap(item -> reserveItemRepository.save(item.updateInventoryQty(reserveQty)).thenReturn(true))
-                .defaultIfEmpty(false);
+                .singleOptional()
+                .flatMap(item -> replayInventory(reserveId, reserveItemId, reserveQty)
+                        .switchIfEmpty(Mono.defer(() -> reserveOnce(reserveId, reserveItemId, reserveQty, item))));
+    }
+
+    private Mono<Boolean> replayInventory(String reserveId, Long itemId, Integer qty) {
+        return reserveItemRepository.findInventoryResult(reserveId)
+                .map(result -> result.replay(itemId, qty));
+    }
+
+    private Mono<Boolean> reserveOnce(String reserveId, Long itemId, Integer qty, Optional<ReserveItem> item) {
+        if (item.isEmpty() || !"valid".equals(item.get().validate(qty))) {
+            // 물품이 없으면 잠글 행도 없으므로 동시에 기록된 결과를 기본 키로 다시 확인합니다.
+            return reserveItemRepository.insertInventoryResult(reserveId, itemId, qty, false).thenReturn(false)
+                    .onErrorResume(DuplicateKeyException.class, conflict ->
+                            replayInventory(reserveId, itemId, qty).switchIfEmpty(Mono.error(conflict)));
+        }
+        return reserveItemRepository.insertInventoryResult(reserveId, itemId, qty, true)
+                .then(reserveItemRepository.save(item.get().updateInventoryQty(qty)))
+                .thenReturn(true);
     }
 
     /**

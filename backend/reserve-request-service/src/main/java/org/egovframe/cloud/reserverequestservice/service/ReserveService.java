@@ -100,7 +100,8 @@ public class ReserveService extends ReactiveAbstractService {
                                             .durable(true).build();
                                     amqpAdmin.declareExchange(ex);
 
-                                    Queue queue = QueueBuilder.durable(reserveResponseDto.getReserveId()).build();
+                                    Queue queue = QueueBuilder.durable(reserveResponseDto.getReserveId())
+                                            .expires(1_800_000).build();
                                     amqpAdmin.declareQueue(queue);
 
                                     Binding binding = BindingBuilder.bind(queue)
@@ -163,32 +164,21 @@ public class ReserveService extends ReactiveAbstractService {
                 .build());
     }
 
-    /**
-     * 예약 신청 후 예약 물품 재고 변경 성공 시 예약승인으로 상태 변경
-     *
-     * @param reserveId
-     * @param reserveStatus
-     * @return
-     */
-    public Mono<Void> updateStatus(String reserveId, ReserveStatus reserveStatus) {
-        log.info("update : {} , {}", reserveId, reserveStatus);
-        return reserveRepository.findById(reserveId)
-                .map(reserve -> reserve.updateStatus(reserveStatus.getKey()))
-                .flatMap(reserveRepository::save)
-                .then();
+    public Mono<Boolean> recordResult(String reserveId, boolean accepted) {
+        return reserveRepository.lockPending(reserveId)
+                .flatMap(reserve -> reserveRepository.storeResult(reserveId, reserve.getUserId(), accepted)
+                        .then(accepted
+                                ? reserveRepository.save(reserve.updateStatus(ReserveStatus.APPROVE.getKey())).then()
+                                : reserveRepository.delete(reserve))
+                        .thenReturn(true))
+                .defaultIfEmpty(false);
     }
 
-    /**
-     * 예약 신청 후 예약 물품 재고 변경 실패 시 해당 예약 건 삭제
-     *
-     * @param reserveId
-     * @return
-     */
-    public Mono<Void> delete(String reserveId) {
-        log.info("delete {}", reserveId);
-        return reserveRepository.findById(reserveId)
-                .flatMap(reserveRepository::delete)
-                .then();
+    @Transactional(readOnly = true)
+    public Mono<String> streamState(String reserveId) {
+        return getUserId()
+                .flatMap(owner -> reserveRepository.streamState(reserveId, owner))
+                .switchIfEmpty(monoResponseStatusEntityNotFoundException(reserveId));
     }
 
     /**

@@ -111,7 +111,24 @@ public class ReserveApiController {
     @CrossOrigin()
     @GetMapping(value = "/api/v1/requests/direct/{reserveId}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<String> receiveReservationResult(@PathVariable("reserveId") String reserveId) {
+        return reserveService.streamState(reserveId).flatMapMany(state -> {
+            if ("pending".equals(state)) {
+                return pendingResult(reserveId);
+            }
+            return Mono.fromCallable(() -> {
+                amqpAdmin.deleteQueue(reserveId);
+                return state;
+            }).subscribeOn(Schedulers.boundedElastic());
+        });
+    }
+
+    private Flux<String> pendingResult(String reserveId) {
         Flux<String> result = Flux.<String>create(sink -> {
+            // 이전 연결이 큐를 정리했다면 다음 연결 유지 시점에 저장된 결과를 확인합니다.
+            if (amqpAdmin.getQueueProperties(reserveId) == null) {
+                sink.complete();
+                return;
+            }
             MessageListenerContainer container = messageListenerContainerFactory.createMessageListenerContainer(reserveId);
             container.setupMessageListener((MessageListener) message ->
                     sink.next(new String(message.getBody(), StandardCharsets.UTF_8)));
@@ -126,7 +143,8 @@ public class ReserveApiController {
         .cancelOn(Schedulers.boundedElastic());
 
         return Flux.interval(Duration.ofSeconds(5))
-                .map(tick -> KEEPALIVE)
+                .concatMap(tick -> reserveService.streamState(reserveId))
+                .map(state -> "pending".equals(state) ? KEEPALIVE : state)
                 .mergeWith(result)
                 .takeUntil(payload -> !KEEPALIVE.equals(payload));
     }
