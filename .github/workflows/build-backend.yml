@@ -37,15 +37,6 @@ jobs:
           - reserve-item-service
           - reserve-request-service
           - user-service
-        # 테스트가 통과하는 모듈만 테스트를 포함해 빌드한다.
-        # (reserve-request-service 는 contextLoads·ReserveApiControllerTest 가 아직 실패하여 제외)
-        include:
-          - { service: config, gradle: build }
-          - { service: discovery, gradle: build }
-          - { service: board-service, gradle: build }
-          - { service: portal-service, gradle: build }
-          - { service: reserve-check-service, gradle: build }
-          - { service: reserve-item-service, gradle: build }
 
     steps:
       - uses: actions/checkout@v7
@@ -58,4 +49,32 @@ jobs:
           cache: gradle
 
       - name: Build ${{ matrix.service }}
-        run: cd backend/${{ matrix.service }} && ./gradlew --no-daemon ${{ matrix.gradle || 'build -x test' }}
+        run: cd backend/${{ matrix.service }} && ./gradlew --no-daemon build
+
+      - name: Verify JUnit results and Java 17 application classes
+        working-directory: backend/${{ matrix.service }}
+        shell: python
+        run: |
+          from pathlib import Path
+          from xml.etree import ElementTree
+          from zipfile import ZipFile
+
+          counts = dict.fromkeys(('tests', 'failures', 'errors', 'skipped'), 0)
+          for report in Path('build/test-results/test').glob('TEST-*.xml'):
+              suite = ElementTree.parse(report).getroot()
+              for field in counts:
+                  counts[field] += int(suite.attrib[field])
+          print('JUnit:', counts)
+          if not counts['tests'] or any(counts[k] for k in ('failures', 'errors', 'skipped')):
+              raise SystemExit('Expected a complete test run')
+
+          jar, = Path('build/libs').glob('*.jar')
+          with ZipFile(jar) as archive:
+              classes = [p for p in archive.namelist() if p.startswith('BOOT-INF/classes/') and p.endswith('.class')]
+              if not classes:
+                  raise SystemExit('Missing application classes')
+              for path in classes:
+                  with archive.open(path) as stream:
+                      if int.from_bytes(stream.read(8)[6:8], 'big') != 61:
+                          raise SystemExit(f'Not a Java 17 class: {path}')
+              print('Java 17 classes:', len(classes))
