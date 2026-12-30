@@ -1,0 +1,71 @@
+name: Fork Gradle compatibility
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'leejongyoung/egovframe-msa-edu'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        java: [17, 21, 25]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: gradle
+      - name: Test and package each service for Java 17
+        shell: bash
+        run: |
+          wrapper=./gradlew
+          if [[ $RUNNER_OS == Windows ]]; then wrapper=./gradlew.bat; fi
+          failed=0
+          for build in backend/*/build.gradle; do
+            service=${build%/*}
+            echo "::group::$service"
+            if (cd "$service" && "$wrapper" clean build --warning-mode all); then
+              echo "- $service: PASS" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- $service: FAIL" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
+            echo '::endgroup::'
+          done
+          exit "$failed"
+      - name: Check each service's test report and packaged Java 17 classes
+        shell: python
+        run: |
+          from pathlib import Path
+          from xml.etree import ElementTree
+          from zipfile import ZipFile
+
+          services = sorted(Path('backend').glob('*/build.gradle'))
+          if len(services) != 9:
+              raise SystemExit(f'Expected 9 services, found {len(services)}')
+          for project in services:
+              build = project.parent / 'build'
+              totals = dict.fromkeys(('tests', 'failures', 'errors', 'skipped'), 0)
+              for report in (build / 'test-results/test').glob('TEST-*.xml'):
+                  suite = ElementTree.parse(report).getroot()
+                  for key in totals:
+                      totals[key] += int(suite.attrib[key])
+              if not totals['tests'] or any(totals[key] for key in ('failures', 'errors', 'skipped')):
+                  raise SystemExit(f'{project.parent}: {totals}')
+              jar, = (build / 'libs').glob('*.jar')
+              with ZipFile(jar) as z:
+                  classes = [p for p in z.namelist() if p.startswith('BOOT-INF/classes/') and p.endswith('.class')]
+                  if not classes:
+                      raise SystemExit(f'Missing application classes in {jar}')
+                  for path in classes:
+                      with z.open(path) as stream:
+                          if int.from_bytes(stream.read(8)[6:8], 'big') != 61:
+                              raise SystemExit(f'Not a Java 17 class: {path}')
+              print(f"{project.parent.name} tests={totals['tests']} classes={len(classes)}")
