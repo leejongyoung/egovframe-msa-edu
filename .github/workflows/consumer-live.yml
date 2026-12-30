@@ -1,7 +1,7 @@
-name: Live MSA reservation lifecycle
+name: Live MSA reservation concurrency and recovery
 on:
   push:
-    branches: [test/spring7-reservation-consumer]
+    branches: [test/spring7-reservation-recovery]
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,7 +9,7 @@ jobs:
   stack:
     if: github.repository == 'leejongyoung/egovframe-msa-edu'
     runs-on: ubuntu-latest
-    timeout-minutes: 22
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -39,7 +39,10 @@ jobs:
       - name: Check reservation detail identifiers
         working-directory: backend/reserve-check-service
         run: ./gradlew --max-workers=2 -PbootVersion='${{ matrix.boot }}' test --tests ReserveApiControllerTest
-      - name: Check real reservation, inventory and SSE through the live gateway
+      - name: Check overlapping inventory transactions
+        working-directory: backend/reserve-item-service
+        run: ./gradlew --max-workers=2 -PbootVersion='${{ matrix.boot }}' test --tests InventoryContentionTest --tests ReserveItemServiceTest --tests ReserveItemApiControllerTest
+      - name: Exercise real reservations, worker crashes, broker restart and contention
         run: python3 -B verification/live/run.py '${{ matrix.boot }}' '${{ matrix.java }}'
       - uses: actions/upload-artifact@v4
         with:
@@ -66,5 +69,7 @@ jobs:
               results.append(result)
           assert not cells and all(result == results[0] for result in results)
           assert results[0]['reservation']['events'] == [True, False]
+          assert results[0]['race'] == {'approved': 2, 'declined': 2, 'remaining': 0, 'consumers': 2}
+          assert results[0]['recovery'] == {'approved': 3, 'declined': 0, 'remaining': 0, 'recovered': 2}
           print('Six matching live stacks:', results[0])
           PY

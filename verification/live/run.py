@@ -1,17 +1,19 @@
 """Run all nine applications without publishing host ports or using shared volumes."""
 import argparse
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
 import re
 import secrets
+from select import select
 import subprocess as sp
 import tempfile
 from uuid import UUID
 from concurrent.futures import ThreadPoolExecutor
 from zipfile import ZipFile
 
-from probe import ROUTES
+from probe import ROUTES, ready
 
 ROOT = Path(__file__).resolve().parents[2]
 APPS = ['config', 'discovery', 'apigateway', *ROUTES]
@@ -87,8 +89,14 @@ def main(boot, jdk, folder):
         docker(*args, *options, image, *command, env={**os.environ, **env}, stdout=sp.DEVNULL)
         containers.append(container)
 
-    def launch(name):
+    def launch(name, replica=None):
         env = dict(common)
+        instance = replica or name
+        args = []
+        if name in ('reserve-item-service', 'reserve-request-service'):
+            # Keep each container's advertised endpoint stable across JVM restarts.
+            args = ['--server.port=8090', f'--eureka.instance.instance-id={instance}',
+                    '--eureka.instance.prefer-ip-address=false', f'--eureka.instance.hostname={instance}']
         options = ['-w', '/app', '-v', f'{jars[name]}:/app/service.jar:ro']
         if name == 'config':
             env['SPRING_PROFILES_ACTIVE'] = 'native,default'
@@ -106,13 +114,26 @@ def main(boot, jdk, folder):
         elif name == 'user-service':
             options += ['-v', f'{folder}/trust.p12:/app/trust.p12:ro']
             env['JAVA_TOOL_OPTIONS'] = '-Djavax.net.ssl.trustStore=/app/trust.p12 -Djavax.net.ssl.trustStorePassword=changeit'
-        start(name, jvm, env, *options, command=['java', '-XX:ActiveProcessorCount=2', '-XX:TieredStopAtLevel=1', '-Xms64m', '-Xmx440m',
-                                                '-Xss512k', '-jar', 'service.jar'])
+        start(instance, jvm, env, *options, command=['java', '-XX:ActiveProcessorCount=2', '-XX:TieredStopAtLevel=1', '-Xms64m', '-Xmx440m',
+                                                    '-Xss512k', '-jar', 'service.jar', *args])
+
+    mysql = ['exec', '-i', network + '-mysql', 'sh', '-ec',
+             'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -h127.0.0.1 -u"$MYSQL_USER" --default-character-set=utf8mb4 -BN --unbuffered msaportal']
 
     def sql(statement):
-        return docker('exec', '-i', network + '-mysql', 'sh', '-ec',
-                      'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -h127.0.0.1 -u"$MYSQL_USER" --default-character-set=utf8mb4 -BN msaportal',
-                      input=statement, stdout=sp.PIPE).stdout.strip()
+        return docker(*mysql, input=statement, stdout=sp.PIPE).stdout.strip()
+
+    @contextmanager
+    def hold_stock(item):
+        # Hold the row without changing it. EOF releases the lock even if a checkpoint fails.
+        with sp.Popen(['docker', *mysql], stdin=sp.PIPE, stdout=sp.PIPE, text=True) as session:
+            session.stdin.write(f'START TRANSACTION; SELECT 1 FROM reserve_item WHERE reserve_item_id={item} FOR UPDATE;\n')
+            session.stdin.flush()
+            if not select([session.stdout], [], [], 15)[0] or session.stdout.readline().strip() != '1':
+                raise RuntimeError('Failed to acquire inventory test lock')
+            yield
+        if session.returncode:
+            raise RuntimeError('Inventory test lock session failed')
 
     def reservation():
         # Only seed the catalogue. Registration, login and reservation go through the gateway.
@@ -122,6 +143,12 @@ def main(boot, jdk, folder):
               total_qty, inventory_qty, operation_start_date, operation_end_date, reserve_method_id,
               reserve_means_id, request_start_date, request_end_date, selection_means_id, target_id)
             VALUES (101, '소비 계약 교육', 101, 'education', 3, 3,
+              NOW() + INTERVAL 3 DAY, NOW() + INTERVAL 4 DAY, 'internet', 'realtime',
+              NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit'),
+             (102, '동시 신청', 101, 'education', 2, 2,
+              NOW() + INTERVAL 3 DAY, NOW() + INTERVAL 4 DAY, 'internet', 'realtime',
+              NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit'),
+             (103, '복구 신청', 101, 'education', 3, 3,
               NOW() + INTERVAL 3 DAY, NOW() + INTERVAL 4 DAY, 'internet', 'realtime',
               NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit');
         """)
@@ -162,6 +189,81 @@ def main(boot, jdk, folder):
         print(stage, result.stdout.strip(), flush=True)
         return result.stdout
 
+    def exercise(scenario):
+        race = scenario == 'race'
+        item, stock = (102, 2) if race else (103, 3)
+        if race:
+            launch('reserve-item-service', 'reserve-item-peer')
+            probe('replicas')
+
+        def pending(count, inventory):
+            rows = sql(f"""SELECT i.inventory_qty, COUNT(*), COUNT(DISTINCT r.user_id),
+                               SUM(r.reserve_status_id='request'), SUM(r.reserve_qty)
+                           FROM reserve_item i JOIN reservation.reserve r USING (reserve_item_id)
+                           WHERE i.reserve_item_id={item} GROUP BY i.inventory_qty;""")
+            assert rows.split() == [str(inventory)] + [str(count)] * 4, 'Unexpected pending orders or inventory'
+
+        def advance():
+            client.stdin.write('continue\n')
+            client.stdin.flush()
+
+        def receive():
+            if not select([client.stdout], [], [], 100)[0]:
+                raise TimeoutError('No response from ' + scenario)
+            line = client.stdout.readline()
+            if not line:
+                raise RuntimeError('Booking client exited during ' + scenario)
+            return json.loads(line)
+
+        worker = network + '-reserve-item-service'
+        requester = network + '-reserve-request-service'
+        cmd = ['docker', 'run', '--rm', '-i', '--network', network, '-v', f'{ROOT}/verification/live:/live:ro',
+               PY, 'python', '-Bu', '/live/recovery.py', scenario]
+        with sp.Popen(cmd, stdin=sp.PIPE, stdout=sp.PIPE, text=True) as client:
+            assert receive() == 'ready'
+            with hold_stock(item):
+                advance()
+                stage = 'contending' if race else 'in-flight'
+                assert receive() == stage
+                probe(stage)
+                # Both replicas must reach the locked item, not just accept simultaneous HTTP requests.
+                query = """SELECT COUNT(*) FROM information_schema.processlist WHERE id<>CONNECTION_ID()
+                           AND db='msaportal' AND LOWER(info) LIKE '%reserve_item%for update%'"""
+                ready('blocked stock transactions', lambda: int(sql(query)) >= (2 if race else 1), 10)
+                pending(4 if race else 1, stock)
+                if not race:
+                    docker('kill', worker, stdout=sp.DEVNULL)
+                    probe('requeued')
+            if not race:
+                advance()
+                assert receive() == 'offline'
+                docker('kill', requester, stdout=sp.DEVNULL)
+                probe('offline')
+                docker('restart', network + '-rabbitmq', stdout=sp.DEVNULL)
+                probe('offline')
+                pending(2, 3)
+                docker('start', worker, stdout=sp.DEVNULL)
+                probe('outcomes')
+                pending(2, 1)
+                docker('start', requester, stdout=sp.DEVNULL)
+                probe('rejoined')
+            advance()
+            events = receive()
+        assert client.returncode == 0
+        winners = {str(UUID(key)) for key, accepted in events.items() if accepted}
+        assert len(winners) == stock
+        probe('disposed', list(events))
+        probe('replicas' if race else 'rejoined')
+        rows = sql(f"""SELECT r.reserve_id, r.reserve_status_id, r.reserve_qty, r.user_id=r.created_by, i.inventory_qty
+                       FROM reservation.reserve r JOIN reserve_item i USING (reserve_item_id)
+                       WHERE i.reserve_item_id={item};""")
+        assert {tuple(row.split()) for row in rows.splitlines()} == {
+            (key, 'approve', '1', '1', '0') for key in winners}, 'Stored bookings differ from SSE outcomes'
+        summary = {'approved': len(winners), 'declined': len(events) - len(winners), 'remaining': 0}
+        summary['consumers' if race else 'recovered'] = 2
+        print('Verified', scenario, summary, flush=True)
+        return summary
+
     docker('network', 'create', '--internal', network, stdout=sp.DEVNULL)
     try:
         start('mysql', DB, {'MYSQL_USER': 'msaportal', 'MYSQL_DATABASE': 'msaportal',
@@ -182,6 +284,8 @@ def main(boot, jdk, folder):
         evidence = json.loads(probe('all'))
         evidence['reservation'] = reservation()
         print('Verified reservation:', evidence['reservation'], flush=True)
+        evidence['recovery'] = exercise('recovery')
+        evidence['race'] = exercise('race')
         for container in containers:
             if docker('inspect', '-f', '{{.State.Running}}', container, stdout=sp.PIPE).stdout.strip() != 'true':
                 raise RuntimeError('Stopped container: ' + container)

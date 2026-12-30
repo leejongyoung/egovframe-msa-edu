@@ -73,16 +73,21 @@ def outcome(reservation, bearer):
         return result
 
 
+def payload_for(item, quantity):
+    payload = {key: item[key] for key in ('reserveItemId', 'locationId', 'categoryId', 'totalQty', 'reserveMethodId',
+                                         'reserveMeansId', 'operationStartDate', 'operationEndDate',
+                                         'requestStartDate', 'requestEndDate')}
+    payload.update(reserveQty=quantity, reservePurposeContent='교육 신청', userContactNo='010-0000-0000',
+                   userEmail='student@example.invalid')
+    return payload
+
+
 def check():
     bearer, owner = login()
     item = fetch(ITEM, bearer=bearer)
     assert (item['reserveItemId'], item['categoryId'], item['totalQty'], item['inventoryQty']) == (101, 'education', 3, 3)
     assert item['reserveMeansId'] == 'realtime' and item['selectionMeansId'] == 'fcfs'
-    payload = {key: item[key] for key in ('reserveItemId', 'locationId', 'categoryId', 'totalQty', 'reserveMethodId',
-                                         'reserveMeansId', 'operationStartDate', 'operationEndDate',
-                                         'requestStartDate', 'requestEndDate')}
-    payload.update(reserveQty=2, reservePurposeContent='교육 신청', userContactNo='010-0000-0000',
-                   userEmail='student@example.invalid')
+    payload = payload_for(item, 2)
     ids, events = [], []
     for expected in (True, False):
         created = fetch(REQUESTS, bearer=bearer, payload=payload, status=201)
@@ -102,8 +107,13 @@ def check():
     assert detail['reserveStatusId'] == 'approve' and detail['reserveItemId'] == 101
     assert detail['reserveItem']['reserveItemId'] == 101 and detail['reserveItem']['inventoryQty'] == 1
     assert detail['userName'] == '예약검증'
+    rejected_detail(ids[1], bearer)
+    return {'ids': ids, 'initialStock': item['inventoryQty'], 'events': events}
+
+
+def rejected_detail(reservation, bearer):
     try:
-        fetch(RESERVES + ids[1], bearer=bearer)
+        fetch(RESERVES + reservation, bearer=bearer)
     except HTTPError as error:
         with error:
             if error.code != 400:
@@ -112,7 +122,6 @@ def check():
             assert rejected['code'] == 'E003' and rejected['status'] == 400
     else:
         raise AssertionError('The rejected reservation is still visible')
-    return {'ids': ids, 'initialStock': item['inventoryQty'], 'events': events}
 
 
 if __name__ == '__main__':
