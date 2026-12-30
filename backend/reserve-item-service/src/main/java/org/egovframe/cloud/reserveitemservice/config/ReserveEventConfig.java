@@ -5,11 +5,12 @@ import java.util.function.Consumer;
 
 import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveSaveRequestDto;
 import org.egovframe.cloud.reserveitemservice.service.reserveItem.ReserveItemService;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cloud.stream.function.StreamBridge;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.messaging.support.MessageBuilder;
 
-import lombok.extern.slf4j.Slf4j;
+import lombok.RequiredArgsConstructor;
 
 /**
  * org.egovframe.cloud.reserverequestservice.config.ReserveEventConfig
@@ -29,12 +30,12 @@ import lombok.extern.slf4j.Slf4j;
  *  2026/06/26    이백행          [2026년 컨트리뷰션] @Bean 메서드의 불필요한 public 접근제어자 제거
  * </pre>
  */
-@Slf4j
+@RequiredArgsConstructor
 @Configuration
 public class ReserveEventConfig {
 
-    @Autowired
-    private ReserveItemService reserveItemService;
+    private final ReserveItemService reserveItemService;
+    private final StreamBridge streamBridge;
 
     /**
      * 예약 신청 후 재고 변경에 대한 consumer
@@ -43,13 +44,16 @@ public class ReserveEventConfig {
      */
     @Bean
     Consumer<ReserveSaveRequestDto> reserveRequest() {
-        return reserveSaveRequestDto -> {
-            log.info("receive data => {}", reserveSaveRequestDto);
-            reserveItemService.updateInventoryThenSendMessage(
-                    reserveSaveRequestDto.getReserveItemId(),
-                    reserveSaveRequestDto.getReserveQty(),
-                    reserveSaveRequestDto.getReserveId())
-                    .subscribe();
+        return request -> {
+            // RabbitMQ 리스너가 트랜잭션 완료 전에 메시지를 확인 처리하지 않도록 기다립니다.
+            Boolean updated = reserveItemService.reserveInventory(request.getReserveItemId(), request.getReserveQty())
+                    .block();
+            RequestMessage result = RequestMessage.builder().reserveId(request.getReserveId())
+                    .isItemUpdated(updated).build();
+            if (!streamBridge.send("inventoryUpdated-out-0", MessageBuilder.withPayload(result)
+                    .setHeader("reserveUUID", request.getReserveId()).build())) {
+                throw new IllegalStateException("Inventory result was not accepted");
+            }
         };
     }
 

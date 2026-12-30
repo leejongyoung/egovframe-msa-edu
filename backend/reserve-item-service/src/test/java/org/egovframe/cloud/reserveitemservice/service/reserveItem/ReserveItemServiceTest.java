@@ -15,7 +15,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.cloud.stream.function.StreamBridge;
 
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -35,9 +34,6 @@ class ReserveItemServiceTest {
     @Mock
     private ReserveItemRepository reserveItemRepository;
 
-    @Mock
-    private StreamBridge streamBridge;
-
     @InjectMocks
     private ReserveItemService reserveItemService;
 
@@ -54,7 +50,7 @@ class ReserveItemServiceTest {
     @Test
     void updateInventory_재고는_reserveQty_만큼만_차감된다() {
         ReserveItem reserveItem = reserveItemWithInventory(100);
-        when(reserveItemRepository.findById(anyLong())).thenReturn(Mono.just(reserveItem));
+        when(reserveItemRepository.findForInventoryUpdate(anyLong())).thenReturn(Mono.just(reserveItem));
         ArgumentCaptor<ReserveItem> captor = ArgumentCaptor.forClass(ReserveItem.class);
         when(reserveItemRepository.save(captor.capture()))
             .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
@@ -70,7 +66,7 @@ class ReserveItemServiceTest {
     @Test
     void updateInventory_재고가_부족하면_차감하지_않고_false() {
         ReserveItem reserveItem = reserveItemWithInventory(5);
-        when(reserveItemRepository.findById(anyLong())).thenReturn(Mono.just(reserveItem));
+        when(reserveItemRepository.findForInventoryUpdate(anyLong())).thenReturn(Mono.just(reserveItem));
 
         StepVerifier.create(reserveItemService.updateInventory(1L, 10))
             .expectNext(false)
@@ -84,7 +80,7 @@ class ReserveItemServiceTest {
     @Test
     void updateInventory_재고와_요청수량이_같으면_0으로_차감된다() {
         ReserveItem reserveItem = reserveItemWithInventory(10);
-        when(reserveItemRepository.findById(anyLong())).thenReturn(Mono.just(reserveItem));
+        when(reserveItemRepository.findForInventoryUpdate(anyLong())).thenReturn(Mono.just(reserveItem));
         ArgumentCaptor<ReserveItem> captor = ArgumentCaptor.forClass(ReserveItem.class);
         when(reserveItemRepository.save(captor.capture()))
             .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));

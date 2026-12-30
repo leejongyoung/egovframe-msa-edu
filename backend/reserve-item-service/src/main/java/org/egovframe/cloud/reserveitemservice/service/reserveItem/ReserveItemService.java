@@ -1,10 +1,8 @@
 package org.egovframe.cloud.reserveitemservice.service.reserveItem;
 
-import java.time.Duration;
 import java.util.Collection;
 import java.util.Map;
 
-import org.egovframe.cloud.common.exception.BusinessMessageException;
 import org.egovframe.cloud.reactive.service.ReactiveAbstractService;
 import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveItemListResponseDto;
 import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveItemMainResponseDto;
@@ -13,21 +11,16 @@ import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveItemReq
 import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveItemResponseDto;
 import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveItemSaveRequestDto;
 import org.egovframe.cloud.reserveitemservice.api.reserveItem.dto.ReserveItemUpdateRequestDto;
-import org.egovframe.cloud.reserveitemservice.config.RequestMessage;
 import org.egovframe.cloud.reserveitemservice.domain.reserveItem.ReserveItem;
 import org.egovframe.cloud.reserveitemservice.domain.reserveItem.ReserveItemRepository;
-import org.springframework.cloud.stream.function.StreamBridge;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
-import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
 
 /**
  * org.egovframe.cloud.reserveitemservice.service.reserveItem.ReserveItemService
@@ -46,7 +39,6 @@ import reactor.core.scheduler.Schedulers;
  *  2021/09/13    shinmj       최초 생성
  * </pre>
  */
-@Slf4j
 @RequiredArgsConstructor
 @Transactional
 @Service
@@ -54,11 +46,8 @@ public class ReserveItemService extends ReactiveAbstractService {
 
     private static final String RESERVE_CATEGORY_CODE = "reserve-category";
     private static final String RESERVE_CATEGORY_CODE_ALL = "all";
-    private static final String INVENTORY_UPDATED_BINDING_NAME = "inventoryUpdated-out-0";
-    private static final String EVENT_HEADER_NAME = "reserveUUID";
 
     private final ReserveItemRepository reserveItemRepository;
-    private final StreamBridge streamBridge;
 
 
     /**
@@ -159,7 +148,7 @@ public class ReserveItemService extends ReactiveAbstractService {
      * @return
      */
     public Mono<Boolean> updateInventory(Long reserveItemId, Integer reserveQty) {
-        return reserveItemRepository.findById(reserveItemId)
+        return reserveItemRepository.findForInventoryUpdate(reserveItemId)
                 .switchIfEmpty(monoResponseStatusEntityNotFoundException(reserveItemId))
                 .flatMap(reserveItem -> {
                     int qty = reserveItem.getInventoryQty() - reserveQty;
@@ -177,28 +166,11 @@ public class ReserveItemService extends ReactiveAbstractService {
      * @param reserveQty
      * @return
      */
-    public Mono<Void> updateInventoryThenSendMessage(Long reserveItemId, Integer reserveQty, String reserveId) {
-        return reserveItemRepository.findById(reserveItemId)
-                .switchIfEmpty(monoResponseStatusEntityNotFoundException(reserveItemId))
-                .flatMap(reserveItem -> {
-                    String validate = reserveItem.validate(reserveQty);
-                    if (!"valid".equals(validate)) {
-                        return Mono.error(new BusinessMessageException(getMessage(validate)));
-                    }
-                    return Mono.just(reserveItem.updateInventoryQty(reserveQty));
-                })
-                .flatMap(reserveItemRepository::save)
-                .delayElement(Duration.ofSeconds(5))
-                .publishOn(Schedulers.boundedElastic())
-                .doOnNext(reserveItem -> {
-                    log.info("reserve item inventory updated success");
-                    sendMessage(reserveId, true);
-                })
-                .doOnError(throwable -> {
-                    log.info("reserve item inventory updated fail = {}", throwable.getMessage());
-                    sendMessage(reserveId, false);
-                }).then();
-
+    public Mono<Boolean> reserveInventory(Long reserveItemId, Integer reserveQty) {
+        return reserveItemRepository.findForInventoryUpdate(reserveItemId)
+                .filter(item -> "valid".equals(item.validate(reserveQty)))
+                .flatMap(item -> reserveItemRepository.save(item.updateInventoryQty(reserveQty)).thenReturn(true))
+                .defaultIfEmpty(false);
     }
 
     /**
@@ -248,22 +220,6 @@ public class ReserveItemService extends ReactiveAbstractService {
      */
     private Mono<ReserveItemListResponseDto> convertReserveItemListResponseDto(ReserveItem reserveItem) {
         return Mono.just(ReserveItemListResponseDto.builder().entity(reserveItem).build());
-    }
-
-    /**
-     * 재고 변경 성공 여부 이벤트 발생
-     *
-     * @param reserveId
-     * @param isItemUpdated
-     */
-    private void sendMessage(String reserveId, Boolean isItemUpdated) {
-        streamBridge.send(INVENTORY_UPDATED_BINDING_NAME,
-            MessageBuilder.withPayload(
-                RequestMessage.builder()
-                    .reserveId(reserveId)
-                    .isItemUpdated(isItemUpdated)
-                    .build())
-                .setHeader(EVENT_HEADER_NAME, reserveId).build());
     }
 
 }

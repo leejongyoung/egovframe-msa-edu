@@ -13,8 +13,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
 
-import lombok.extern.slf4j.Slf4j;
-
 /**
  * org.egovframe.cloud.reserverequestservice.config.ReserveEventConfig
  *
@@ -33,7 +31,6 @@ import lombok.extern.slf4j.Slf4j;
  *  2026/06/26    이백행          [2026년 컨트리뷰션] @Bean 메서드의 불필요한 public 접근제어자 제거
  * </pre>
  */
-@Slf4j
 @Configuration
 public class ReserveEventConfig {
     @Autowired
@@ -49,11 +46,11 @@ public class ReserveEventConfig {
     @Bean
     Consumer<Message<RequestMessage>> inventoryUpdated() {
         return message -> {
-            log.info("receive message: {}, headers: {}", message.getPayload(), message.getHeaders());
+            // 최종 상태가 저장된 뒤에만 예약별 SSE 결과를 전달합니다.
             if (message.getPayload().getIsItemUpdated()) {
-                reserveService.updateStatus(message.getPayload().getReserveId(), ReserveStatus.APPROVE).subscribe();
-            }else {
-                reserveService.delete(message.getPayload().getReserveId()).subscribe();
+                reserveService.updateStatus(message.getPayload().getReserveId(), ReserveStatus.APPROVE).block();
+            } else {
+                reserveService.delete(message.getPayload().getReserveId()).block();
             }
 
             RabbitTemplate rabbitTemplate = rabbitTemplate(connectionFactory);
