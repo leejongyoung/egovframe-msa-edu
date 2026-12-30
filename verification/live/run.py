@@ -79,6 +79,7 @@ def main(boot, jdk, folder):
               'EUREKA_PASSWORD': credentials['EUREKA_PASSWORD'],
               'SPRING_RABBITMQ_USERNAME': 'bus', 'SPRING_RABBITMQ_PASSWORD': credentials['BUS_PASSWORD'],
               'EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS': '4',
+              'SPRING_CLOUD_LOADBALANCER_CACHE_TTL': '4s',
               'EUREKA_INSTANCE_LEASERENEWALINTERVALINSECONDS': '5'}
 
     def start(name, image, env, *options, command=()):
@@ -94,12 +95,10 @@ def main(boot, jdk, folder):
         instance = replica or name
         args = []
         if name in ('reserve-item-service', 'reserve-request-service'):
-            # Docker can reuse a killed container's IP for a different service. Advertise
-            # stable DNS aliases and keep the registry URL independent of the advertised host.
+            # The config server builds instance-id from spring.application.instance_id
+            # and uses eureka.instance.hostname for the registry itself, not a worker.
             port = 8090 if name == 'reserve-item-service' else 8091
-            args = [f'--server.port={port}', f'--eureka.instance.instance-id={instance}',
-                    '--eureka.instance.prefer-ip-address=false', f'--eureka.instance.hostname={instance}',
-                    '--eureka.client.service-url.defaultZone=http://${EUREKA_USERNAME}:${EUREKA_PASSWORD}@discovery:8761/eureka']
+            args = [f'--server.port={port}', f'--spring.application.instance_id={instance}']
         options = ['-w', '/app', '-v', f'{jars[name]}:/app/service.jar:ro']
         if name == 'config':
             env['SPRING_PROFILES_ACTIVE'] = 'native,default'
