@@ -13,8 +13,9 @@ import org.egovframe.cloud.userservice.support.TestTokens;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -23,8 +24,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 실제 HTTP(TestRestTemplate)로 user-service 의 인증/인가 경계를 검증한다.
@@ -34,6 +35,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * <li>테스트가 만드는 것은 JWT 와 DB 데이터(h2/data.sql 의 인가 행)뿐이다. 인가 판정을 mocking 하지 않는다.</li>
  * </ul>
  */
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 class UserServiceSecurityHttpTest {
@@ -154,7 +156,7 @@ class UserServiceSecurityHttpTest {
         assertThat(roles.getHeaders().getContentType().isCompatibleWith(MediaType.APPLICATION_JSON)).isTrue();
         JsonNode json = objectMapper.readTree(roles.getBody());
         assertThat(json.isArray()).isTrue();
-        assertThat(json.findValuesAsText("roleId")).contains(TestTokens.ADMIN, TestTokens.USER);
+        assertThat(json.findValuesAsString("roleId")).contains(TestTokens.ADMIN, TestTokens.USER);
 
         ResponseEntity<String> users = exchange(HttpMethod.GET, "/api/v1/users?page=0&size=10", bearer, null);
         assertThat(users.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -199,8 +201,8 @@ class UserServiceSecurityHttpTest {
         // AuthenticationFilter 는 401 을 내려 보내지만, 서블릿 컨테이너의 /error 디스패치가 다시 인가 판정(익명 거부)을 거쳐
         // 클라이언트에는 403 으로 보이는 것이 현재 운영 동작이다. 어느 쪽이든 거부이며 토큰은 발급되지 않아야 한다.
         assertThat(login.getStatusCode()).isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
-        assertThat(login.getHeaders().containsKey("access-token")).isFalse();
-        assertThat(login.getHeaders().containsKey("refresh-token")).isFalse();
+        assertThat(login.getHeaders().containsHeader("access-token")).isFalse();
+        assertThat(login.getHeaders().containsHeader("refresh-token")).isFalse();
     }
 
     /** 다른 서비스(board/portal 의 DelegatingAuthorizationService)가 호출하는 인가 확인 엔드포인트. */

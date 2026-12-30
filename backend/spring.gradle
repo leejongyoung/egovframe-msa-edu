@@ -1,0 +1,10 @@
+// 서비스별 Gradle 빌드에서 플러그인과 Cloud BOM을 한 쌍으로 선택합니다.
+def trains = ['4.1.4': '2025.1.6', '4.2.1': '2026.0.1']
+def boot = providers.gradleProperty('bootVersion').getOrElse('4.2.1')
+if (!trains.containsKey(boot)) {
+    throw new GradleException("Unsupported Boot version: ${boot}. Choose ${trains.keySet()}")
+}
+pluginManagement.plugins {
+    id 'org.springframework.boot' version boot
+}
+gradle.ext.springCloudVersion = trains[boot]

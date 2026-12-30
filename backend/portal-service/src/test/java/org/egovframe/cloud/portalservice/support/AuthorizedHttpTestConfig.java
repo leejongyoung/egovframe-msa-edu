@@ -1,7 +1,7 @@
 package org.egovframe.cloud.portalservice.support;
 
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.web.client.RestTemplateCustomizer;
+import org.springframework.boot.restclient.RestTemplateCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpHeaders;
 
@@ -15,7 +15,7 @@ public class AuthorizedHttpTestConfig {
     @Bean
     RestTemplateCustomizer adminTokenCustomizer() {
         return restTemplate -> restTemplate.getInterceptors().add((request, body, execution) -> {
-            if (!request.getHeaders().containsKey(HttpHeaders.AUTHORIZATION)) {
+            if (!request.getHeaders().containsHeader(HttpHeaders.AUTHORIZATION)) {
                 request.getHeaders().set(HttpHeaders.AUTHORIZATION, TestTokens.bearer("portal-admin", TestTokens.ADMIN));
             }
             return execution.execute(request, body);

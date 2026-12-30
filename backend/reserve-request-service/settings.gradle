@@ -1,1 +1,3 @@
+apply from: '../spring.gradle'
+
 rootProject.name = 'reserve-request-service'

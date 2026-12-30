@@ -26,7 +26,7 @@ class ReactiveAuthorizationUnitTest {
     void grantsAccessWhenAuthorizationServerReturnsTrue() {
         ReactiveAuthorization authorization = authorizationReturning("true");
 
-        assertThat(authorization.check(Mono.empty(), authorizationContext()).block())
+        assertThat(authorization.authorize(Mono.empty(), authorizationContext()).block())
                 .matches(decision -> decision != null && decision.isGranted());
     }
 
@@ -34,7 +34,7 @@ class ReactiveAuthorizationUnitTest {
     void deniesAccessWhenAuthorizationServerReturnsFalse() {
         ReactiveAuthorization authorization = authorizationReturning("false");
 
-        assertThat(authorization.check(Mono.empty(), authorizationContext()).block())
+        assertThat(authorization.authorize(Mono.empty(), authorizationContext()).block())
                 .matches(decision -> decision != null && !decision.isGranted());
     }
 
@@ -42,7 +42,7 @@ class ReactiveAuthorizationUnitTest {
     void deniesAccessWhenAuthorizationServerReturnsEmptyBody() {
         ReactiveAuthorization authorization = authorizationReturning("");
 
-        assertThat(authorization.check(Mono.empty(), authorizationContext()).block())
+        assertThat(authorization.authorize(Mono.empty(), authorizationContext()).block())
                 .matches(decision -> decision != null && !decision.isGranted());
     }
 
@@ -51,7 +51,7 @@ class ReactiveAuthorizationUnitTest {
         ExchangeFunction exchangeFunction = request -> Mono.error(new IllegalStateException("connection failed"));
         ReactiveAuthorization authorization = authorizationWith(exchangeFunction);
 
-        assertThatThrownBy(() -> authorization.check(Mono.empty(), authorizationContext()).block())
+        assertThatThrownBy(() -> authorization.authorize(Mono.empty(), authorizationContext()).block())
                 .isInstanceOf(AuthorizationServiceException.class)
                 .hasCauseInstanceOf(IllegalStateException.class);
     }
@@ -61,7 +61,7 @@ class ReactiveAuthorizationUnitTest {
         ExchangeFunction exchangeFunction = request -> Mono.never();
         ReactiveAuthorization authorization = authorizationWith(exchangeFunction);
 
-        StepVerifier.withVirtualTime(() -> authorization.check(Mono.empty(), authorizationContext()))
+        StepVerifier.withVirtualTime(() -> authorization.authorize(Mono.empty(), authorizationContext()))
                 .thenAwait(Duration.ofSeconds(31))
                 .expectErrorSatisfies(thrown -> assertThat(thrown)
                         .isInstanceOf(AuthorizationServiceException.class)

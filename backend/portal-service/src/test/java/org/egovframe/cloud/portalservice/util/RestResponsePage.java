@@ -2,7 +2,8 @@ package org.egovframe.cloud.portalservice.util;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.annotation.JsonDeserialize;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -27,6 +28,7 @@ import java.util.List;
  *  2021/07/08    jooho       최초 생성
  * </pre>
  */
+@JsonDeserialize(as = RestResponsePage.class)
 public class RestResponsePage<T> extends PageImpl<T> {
 
     /**

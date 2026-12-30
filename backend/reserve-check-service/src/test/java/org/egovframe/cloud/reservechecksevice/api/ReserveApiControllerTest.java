@@ -30,13 +30,15 @@ import org.mockito.ArgumentMatchers;
 import org.mockito.BDDMockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
+@AutoConfigureWebTestClient
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles(profiles = "test")
 public class ReserveApiControllerTest {
@@ -44,14 +46,14 @@ public class ReserveApiControllerTest {
 	@Autowired
 	private ReserveRepository reserveRepository;
 
-	@MockBean
+	@MockitoBean
 	private ReserveItemServiceClient reserveItemServiceClient;
 
-	@MockBean
+	@MockitoBean
 	private UserServiceClient userServiceClient;
 
 	// 첨부파일 이벤트의 외부 RabbitMQ 경계만 대체한다.
-	@MockBean
+	@MockitoBean
 	private org.springframework.cloud.stream.function.StreamBridge streamBridge;
 
 	@Autowired

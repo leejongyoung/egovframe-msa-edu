@@ -1,7 +1,7 @@
 # MSA 템플릿 (교육용)
 
 [![eGovFrame](https://img.shields.io/badge/eGovFrame-5.1.0-134F8C?labelColor=white&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNzMuMjgyIDE3My4yODIiPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xNzMuMjgyIDg2LjY1YzAgNDcuODQ0LTM4Ljc5NCA4Ni42MzItODYuNjQ2IDg2LjYzMkMzOC43OTkgMTczLjI4MiAwIDEzNC40OTQgMCA4Ni42NSAwIDM4Ljc4OCAzOC43OTkgMCA4Ni42MzYgMGM0Ny44NTIgMCA4Ni42NDYgMzguNzg4IDg2LjY0NiA4Ni42NSIvPjxwYXRoIGZpbGw9IiMwMDM3NjQiIGQ9Ik0xMjcuMzg5IDgwLjU5OGMtMTMuNzkxLTkuMzY1LTMxLjQzOS01LjU0Mi00MC43MTcgOC41MzMtNy43MiAxMS43NjctMTkuNDA1IDEzLjIzNS0yMy45MDYgMTMuMjM1LTE0Ljc1MSAwLTI0LjgyNC0xMC4zNjctMjcuODE4LTIxLjA5NWgtLjAxYy0uMDM5LS4xMDgtLjA1OS0uMi0uMDktLjMwNy0uMDI1LS4xMi0uMDU2LS4yMzMtLjA4OS0uMzY2LTEuMTc3LTQuNDY3LTEuNDY3LTYuNjA5LTEuNDY3LTExLjM2OCAwLTI1LjY1IDI2LjMyMS01NC4yMTMgNjQuMjE1LTU0LjIxMyAzOC44MjkgMCA2MS4wNSAyOS41NDUgNjYuNzggNDUuOTc5LS4xMDctLjI5NS0uMjA5LS41ODEtLjI5MS0uODc3LTExLjAxNS0zMi4xMjUtNDEuNDc0LTU1LjIxNi03Ny4zNTctNTUuMjE2LTQ1LjEzIDAtODEuNzI5IDM2LjU5LTgxLjcyOSA4MS43MzkgMCA0MC4zNTEgMjkuMTA4IDc0Ljg5MSA2OS40NzkgNzQuODkxIDMyLjE5NyAwIDUzLjg0Mi0xOC4wNTIgNjMuNzU3LTQyLjkzIDUuNDUtMTMuNjE0IDEuNTk1LTI5LjYwNS0xMC43NTctMzguMDA1Ii8%2BPHBhdGggZmlsbD0iI2U0MDMyZSIgZD0iTTE2NC43ODggNjIuNTg5Yy00Ljc3Ny0xNi4wMjYtMjcuMTUzLTQ3LjU3MS02Ny4yODItNDcuNTcxLTM3Ljg5NCAwLTY0LjIxNCAyOC41NjMtNjQuMjE0IDU0LjIxMiAwIDQuNzU5LjI5IDYuOTAxIDEuNDY2IDExLjM2OC0uNDg5LTEuOTUxLS43NC0zLjkwOC0uNzQtNS44MjMgMC0yNi43MjEgMjYuNzQxLTQ1LjIyNyA1NC4yNDgtNDUuMjI3IDM3LjIxOCAwIDY3LjM4OCAzMC4xNzQgNjcuMzg4IDY3LjM5IDAgMjkuMTczLTE2Ljc4NSA1NC40MzctNDEuMTc5IDY2LjU2NXYuMDIzYzMxLjQ1NS0xMS4zOTEgNTMuOTA4LTQxLjUxMiA1My45MDgtNzYuODg0IDAtOC4zNzgtMS4xMjctMTUuNzU5LTMuNTk1LTI0LjA1MyIvPjwvc3ZnPg%3D%3D)](https://www.egovframe.go.kr)
-[![Spring](https://img.shields.io/badge/Spring_Boot-3.5.16-F2F4F9?logo=spring-boot)](https://spring.io/projects/spring-boot)
+[![Spring](https://img.shields.io/badge/Spring_Boot-4.2.1-F2F4F9?logo=spring-boot)](https://spring.io/projects/spring-boot)
 [![Gradle](https://img.shields.io/badge/Gradle-9.9.4-02303A.svg?logo=Gradle&logoColor=white)](https://gradle.org/)
 [![React](https://img.shields.io/badge/react-19.3.0-%2320232a.svg?logo=react&logoColor=%2361DAFB)](https://react.dev/)
 [![NextJS](https://img.shields.io/badge/Next-16.4.3-black?logo=next.js&logoColor=white)](https://nextjs.org/)
@@ -9,7 +9,7 @@
 [![Docker](https://img.shields.io/badge/docker-%230db7ed.svg?logo=docker&logoColor=white)](https://www.docker.com/)
 [![Kubernetes](https://img.shields.io/badge/kubernetes-%23326ce5.svg?logo=kubernetes&logoColor=white)](https://kubernetes.io/)
 [![Java](https://img.shields.io/badge/Java-17-007396?logo=openjdk&logoColor=white)](https://openjdk.org/)
-[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2025.0.3-6DB33F?logo=spring&logoColor=white)](https://spring.io/projects/spring-cloud)
+[![Spring Cloud](https://img.shields.io/badge/Spring%20Cloud-2026.0.1-6DB33F?logo=spring&logoColor=white)](https://spring.io/projects/spring-cloud)
 
 '클라우드 네이티브 기반 행정·공공 서비스 확산 지원(2021)' 사업의 일환으로 제작된 MSA(Microservices Architecture) 템플릿의 교육 소스코드이다.
 
@@ -155,8 +155,7 @@
 
 ## 백앤드 구동 방법
 
-백엔드는 **Gradle** 로 빌드하며, 모든 서비스는
-`org.egovframe.boot:egovframe-boot-starter-parent:5.1.0` (Spring Boot 3.5.16 · Spring Cloud 2025.0.3 · 표준프레임워크 실행환경 5.1.0)을 BOM 으로 import 하여 의존성 버전을 관리한다.
+백엔드는 **Gradle**로 빌드합니다. 이 검증 브랜치는 실행환경 5.1.0 모듈을 유지하고 Boot 4.2.1·Cloud 2026.0.1 BOM을 사용합니다. 비교 기준은 `./gradlew clean build -PbootVersion=4.1.4`(Cloud 2025.1.6)입니다.
 공통 라이브러리(egovframe-cloud-module-common)는 제거되었고, 필요한 클래스는 각 서비스 템플릿 안에 포함되어 있다. (상세 내역 : [msaedu-5.1.0.md](msaedu-5.1.0.md))
 
 - 각 서비스의 Gradle Wrapper(`gradlew`, Gradle 9.9.4)로 빌드합니다. CI는 JDK 17·21·25에서 실행하며, 컴파일 대상은 Java 17입니다.

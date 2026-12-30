@@ -30,7 +30,8 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.RequestMatchers;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -130,7 +131,7 @@ public class AuthenticationFilter extends UsernamePasswordAuthenticationFilter {
                 // 인증정보 만들기
                 return getAuthenticationManager().authenticate(upat);
             }
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             log.error(e.getLocalizedMessage());
             throw new RuntimeException(e);
         }

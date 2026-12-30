@@ -9,6 +9,9 @@ import org.springframework.util.StringUtils;
 
 import lombok.Builder;
 import lombok.Getter;
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 
@@ -30,7 +33,7 @@ import lombok.ToString;
  * </pre>
  */
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(onConstructor_ = @JsonCreator)
 @ToString
 public class AttachmentTempSaveRequestDto {
     private String uniqueId;
@@ -40,6 +43,8 @@ public class AttachmentTempSaveRequestDto {
     private String fileType;
     private String entityName;
     private String entityId;
+    @JsonProperty("isDelete")
+    @JsonAlias("delete")
     private boolean isDelete;
 
     @Builder

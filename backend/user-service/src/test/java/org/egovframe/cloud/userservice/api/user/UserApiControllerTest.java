@@ -1,7 +1,7 @@
 package org.egovframe.cloud.userservice.api.user;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.egovframe.cloud.userservice.support.TestTokens;
 import org.egovframe.cloud.common.domain.Role;
 import org.egovframe.cloud.userservice.api.user.dto.UserResponseDto;
@@ -16,8 +16,9 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -54,6 +55,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @EnableConfigurationProperties
 @ActiveProfiles(profiles = "test")
@@ -229,7 +231,8 @@ class UserApiControllerTest {
         ResponseEntity<String> responseEntity = restTemplate.postForEntity(url, loginJson.toString(), String.class);
         // 필터의 401은 /error 디스패치에서 익명 접근이 거부되면 403으로 전달된다.
         assertThat(responseEntity.getStatusCode()).isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
-        assertThat(responseEntity.getHeaders()).doesNotContainKeys("access-token", "refresh-token");
+        assertThat(responseEntity.getHeaders().containsHeader("access-token")).isFalse();
+        assertThat(responseEntity.getHeaders().containsHeader("refresh-token")).isFalse();
         User user = userRepository.findByEmail(TEST_EMAIL).orElseThrow();
         assertThat(user.getLoginFailCount()).isEqualTo(1);
         assertThat(user.getRefreshToken()).isNull();

@@ -29,7 +29,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.cloud.stream.function.StreamBridge;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
@@ -38,10 +38,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.egovframe.cloud.boardservice.support.AuthorizedHttpTest;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -153,11 +151,9 @@ class PostsApiControllerTest extends AuthorizedHttpTest {
 
     /**
      * 최근 게시물이 포함된 게시판 목록 조회
-     * @throws JsonProcessingException json exception
-     * @throws JsonMappingException json exception
      */
     @Test
-    void 최근_게시물이_포함된_게시판_목록_조회() throws JsonMappingException, JsonProcessingException {
+    void 최근_게시물이_포함된_게시판_목록_조회() {
         log.info("###최근_게시물이_포함된_게시판_목록_조회");
 
         // given

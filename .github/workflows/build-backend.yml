@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - "5.1.x"
+      - build/spring7-cloud-matrix
     paths:
       - 'backend/**'
       - '.github/workflows/build-backend.yml'
@@ -27,16 +28,10 @@ jobs:
       fail-fast: false
       matrix:
         java: [17, 21, 25]
-        service:
-          - apigateway
-          - board-service
-          - config
-          - discovery
-          - portal-service
-          - reserve-check-service
-          - reserve-item-service
-          - reserve-request-service
-          - user-service
+        boot: ['4.1.4', '4.2.1']
+
+    env:
+      BOOT: ${{ matrix.boot }}
 
     steps:
       - uses: actions/checkout@v7
@@ -48,33 +43,51 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
-      - name: Build ${{ matrix.service }}
-        run: cd backend/${{ matrix.service }} && ./gradlew --no-daemon build
+      - name: Build all backend services
+        run: |
+          result=0
+          for project in backend/*/build.gradle; do
+            (cd "${project%/*}" && ./gradlew -PbootVersion="$BOOT" build) || result=1
+          done
+          exit "$result"
 
-      - name: Verify JUnit results and Java 17 application classes
-        working-directory: backend/${{ matrix.service }}
+      - name: Verify JUnit results, release trains and Java 17 application classes
+        working-directory: backend
         shell: python
         run: |
+          import os
           from pathlib import Path
           from xml.etree import ElementTree
           from zipfile import ZipFile
 
-          counts = dict.fromkeys(('tests', 'failures', 'errors', 'skipped'), 0)
-          for report in Path('build/test-results/test').glob('TEST-*.xml'):
-              suite = ElementTree.parse(report).getroot()
-              for field in counts:
-                  counts[field] += int(suite.attrib[field])
-          print('JUnit:', counts)
-          if not counts['tests'] or any(counts[k] for k in ('failures', 'errors', 'skipped')):
-              raise SystemExit('Expected a complete test run')
+          # Minimum test counts from the integrated JDK 17/21/25 baseline.
+          baseline = {
+              'apigateway': 21, 'board-service': 55, 'config': 2, 'discovery': 5,
+              'portal-service': 155, 'reserve-check-service': 80, 'reserve-item-service': 62,
+              'reserve-request-service': 84, 'user-service': 94,
+          }
+          boot = os.environ['BOOT']
+          framework, cloud = {'4.1.4': ('7.0.12', '5.0.6'), '4.2.1': ('7.1.1', '5.1.1')}[boot]
+          for service, minimum in baseline.items():
+              build = Path(service) / 'build'
+              counts = dict.fromkeys(('tests', 'failures', 'errors', 'skipped'), 0)
+              for report in build.glob('test-results/test/TEST-*.xml'):
+                  suite = ElementTree.parse(report).getroot()
+                  for field in counts:
+                      counts[field] += int(suite.attrib[field])
+              print(service, 'JUnit:', counts)
+              if counts['tests'] < minimum or any(counts[k] for k in ('failures', 'errors', 'skipped')):
+                  raise SystemExit(f'Incomplete test run: {service}')
 
-          jar, = Path('build/libs').glob('*.jar')
-          with ZipFile(jar) as archive:
-              classes = [p for p in archive.namelist() if p.startswith('BOOT-INF/classes/') and p.endswith('.class')]
-              if not classes:
-                  raise SystemExit('Missing application classes')
-              for path in classes:
-                  with archive.open(path) as stream:
-                      if int.from_bytes(stream.read(8)[6:8], 'big') != 61:
-                          raise SystemExit(f'Not a Java 17 class: {path}')
-              print('Java 17 classes:', len(classes))
+              jar, = build.glob('libs/*.jar')
+              with ZipFile(jar) as archive:
+                  for artifact in (f'spring-boot-{boot}', f'spring-core-{framework}', f'spring-cloud-commons-{cloud}'):
+                      archive.getinfo(f'BOOT-INF/lib/{artifact}.jar')
+                  classes = [p for p in archive.namelist() if p.startswith('BOOT-INF/classes/') and p.endswith('.class')]
+                  if not classes:
+                      raise SystemExit('Missing application classes')
+                  for path in classes:
+                      with archive.open(path) as stream:
+                          if int.from_bytes(stream.read(8)[6:8], 'big') != 61:
+                              raise SystemExit(f'Not a Java 17 class: {path}')
+                  print(service, 'Java 17 classes:', len(classes))

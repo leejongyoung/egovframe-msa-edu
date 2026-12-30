@@ -11,7 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /** 실제 보안 필터 → JWT 검증 → 서비스 디스커버리 → user-service 인가 HTTP 계약을 통과한다. */
 class PortalAuthorizationHttpTest extends AuthorizedHttpTest {

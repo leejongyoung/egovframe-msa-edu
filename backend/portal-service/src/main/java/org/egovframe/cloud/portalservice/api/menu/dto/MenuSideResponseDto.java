@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import org.egovframe.cloud.portalservice.domain.menu.Menu;
 
 import lombok.Getter;
+import com.fasterxml.jackson.annotation.JsonCreator;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 
@@ -28,7 +29,7 @@ import lombok.ToString;
  * </pre>
  */
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(onConstructor_ = @JsonCreator)
 @ToString
 public class MenuSideResponseDto {
     private Long id;

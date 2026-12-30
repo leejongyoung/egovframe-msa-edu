@@ -15,6 +15,7 @@ import org.springframework.http.server.RequestPath;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.security.access.AuthorizationServiceException;
 import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationResult;
 import org.springframework.security.authorization.ReactiveAuthorizationManager;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.server.authorization.AuthorizationContext;
@@ -87,7 +88,7 @@ public class ReactiveAuthorization implements ReactiveAuthorizationManager<Autho
      * @see WebFluxSecurityConfig
      */
     @Override
-    public Mono<AuthorizationDecision> check(Mono<Authentication> authentication,
+    public Mono<AuthorizationResult> authorize(Mono<Authentication> authentication,
         AuthorizationContext context) {
         ServerHttpRequest request = context.getExchange().getRequest();
         RequestPath requestPath = request.getPath();
@@ -101,7 +102,7 @@ public class ReactiveAuthorization implements ReactiveAuthorizationManager<Autho
         String authorizationHeader = "";
 
         List<String> authorizations =
-            request.getHeaders().containsKey(HttpHeaders.AUTHORIZATION) ?
+            request.getHeaders().containsHeader(HttpHeaders.AUTHORIZATION) ?
                 request.getHeaders().get(HttpHeaders.AUTHORIZATION) : null;
 
         if (authorizations != null && authorizations.size() > 0
@@ -151,7 +152,7 @@ public class ReactiveAuthorization implements ReactiveAuthorizationManager<Autho
             .timeout(AUTHORIZATION_TIMEOUT)
             .defaultIfEmpty(false)
             .doOnNext(granted -> log.info("Security AuthorizationDecision granted={}", granted))
-            .map(AuthorizationDecision::new)
+            .<AuthorizationResult>map(AuthorizationDecision::new)
             .onErrorMap(e -> {
                 log.error("인가 서버에 요청 중 오류 : {}", e.getMessage());
                 return new AuthorizationServiceException("인가 요청시 오류 발생", e);

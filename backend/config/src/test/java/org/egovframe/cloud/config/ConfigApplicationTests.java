@@ -4,12 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Config Server 애플리케이션의 Actuator 엔드포인트가 정상적으로 동작하는지 검증한다.<br>
@@ -29,6 +30,7 @@ import com.fasterxml.jackson.databind.JsonNode;
  *      </pre>
  */
 // RabbitMQ 가 없는 환경(CI 등)에서도 헬스 체크가 UP 이 되도록 RabbitMQ 연결에 의존하는 헬스 지표를 끈다.
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
 		"management.health.rabbit.enabled=false",
 		"management.health.binders.enabled=false" })

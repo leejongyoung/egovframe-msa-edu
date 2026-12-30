@@ -35,8 +35,12 @@ spring:
     port: 5672
     username: guest
     password: guest
-  zipkin:
-    base-url: http://${zipkin.hostname:localhost}:${zipkin.port:9411}
+
+management:
+  tracing:
+    export:
+      zipkin:
+        endpoint: http://${zipkin.hostname:localhost}:${zipkin.port:9411}/api/v2/spans
 
 egov:
   message: hello

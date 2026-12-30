@@ -12,11 +12,11 @@ import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
-import org.springframework.boot.autoconfigure.validation.ValidationAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.reactive.HttpHandlerAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.reactive.ReactiveWebServerFactoryAutoConfiguration;
-import org.springframework.boot.autoconfigure.web.reactive.WebFluxAutoConfiguration;
+import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
+import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
+import org.springframework.boot.webflux.autoconfigure.HttpHandlerAutoConfiguration;
+import org.springframework.boot.reactor.netty.autoconfigure.NettyReactiveWebServerAutoConfiguration;
+import org.springframework.boot.webflux.autoconfigure.WebFluxAutoConfiguration;
 import org.springframework.cloud.stream.function.StreamBridge;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -33,7 +33,7 @@ import static org.mockito.Mockito.mock;
  * 밖의 패키지에 두어, 전체 컨텍스트를 띄우는 다른 테스트(@SpringBootTest)가 이 설정을 스캔하지 않도록 한다.
  */
 @SpringBootConfiguration
-@ImportAutoConfiguration({ReactiveWebServerFactoryAutoConfiguration.class,
+@ImportAutoConfiguration({NettyReactiveWebServerAutoConfiguration.class,
     WebFluxAutoConfiguration.class, HttpHandlerAutoConfiguration.class, JacksonAutoConfiguration.class, ValidationAutoConfiguration.class})
 // This isolated slice imports advice directly; ReactiveErrorResponseTest covers application discovery.
 @Import({ReserveApiController.class, ReserveService.class, ExceptionHandlerAdvice.class})
