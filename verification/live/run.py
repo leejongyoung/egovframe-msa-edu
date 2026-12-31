@@ -13,6 +13,7 @@ from uuid import UUID
 from concurrent.futures import ThreadPoolExecutor
 from zipfile import ZipFile
 
+from attachment_store import AttachmentStore, MOUNT
 from broker_recovery import pending as pending_bookings
 from database import FixtureDatabase, data_volume, volume_present
 from probe import ROUTES, ready
@@ -70,7 +71,8 @@ def main(boot, jdk, folder):
         raise ValueError('Unexpected JVM: ' + runtime)
     print('Build:', version.splitlines()[0], 'runtime:', runtime.splitlines()[0], flush=True)
     jars = {name: package(name, boot) for name in APPS}
-    network = 'msa-dual4-' + secrets.token_hex(7)
+    network = 'msa-files4-' + secrets.token_hex(7)
+    attachments = AttachmentStore(folder)
     containers = []
     credentials = {k: secrets.token_hex(20) for k in ['DB_PASSWORD', 'EUREKA_PASSWORD', 'BUS_PASSWORD']}
     marker = 'live-' + secrets.token_hex(6)
@@ -87,11 +89,16 @@ def main(boot, jdk, folder):
 
     def start(name, image, env, *options, command=()):
         container = network + '-' + name
-        args = ['run', '-d', '--name', container, '--network', network, '--network-alias', name]
+        args = ['create'] if name == 'portal-service' else ['run', '-d']
+        args.extend(['--name', container, '--network', network, '--network-alias', name])
         for key in env:
             args.extend(['-e', key])
         created = docker(*args, *options, image, *command, env={**os.environ, **env}, stdout=sp.PIPE)
         containers.append(container)
+        if name == 'portal-service':
+            # Populate the new mount before the portal can serve any file requests.
+            attachments.mount(created.stdout.strip(), sql)
+            docker('start', container, stdout=sp.DEVNULL)
         return created.stdout.strip()
 
     def start_broker():
@@ -126,6 +133,9 @@ def main(boot, jdk, folder):
         elif name == 'discovery':
             env.update(SPRING_SECURITY_USER_NAME='registry', SPRING_SECURITY_USER_PASSWORD=credentials['EUREKA_PASSWORD'],
                        EUREKA_SERVER_USEREADONLYRESPONSECACHE='false')
+        elif name == 'portal-service':
+            options += ['-v', MOUNT]
+            args.append('--file.directory=' + MOUNT)
         elif name == 'reserve-check-service' and os.getenv('LOCAL_DIAGNOSTICS'):
             args.append('--logging.level.io.github.resilience4j.circuitbreaker.internal.CircuitBreakerStateMachine=DEBUG')
         elif name == 'user-service':
@@ -196,18 +206,27 @@ def main(boot, jdk, folder):
             docker('kill', network + '-reserve-item-service', stdout=sp.DEVNULL)
         return json.loads(probe('stranded'))
 
-    def restore(expected, snapshot):
-        docker('stop', '-t', '15', *(network + '-' + name for name in APPS), stdout=sp.DEVNULL)
+    def restore(expected, snapshot, client):
         old_volume = data_volume(broker_id, '/var/lib/rabbitmq')
+        attachments.capture(sql)
 
-        def discard_broker():
-            # MySQL's volume has already gone. Neither replacement has started.
+        def after_cutoff():
+            client.stdin.write('after-cutoff\n')
+            client.stdin.flush()
+            assert client.stdout.readline().strip() == 'uploaded'
+            docker('stop', '-t', '15', *(network + '-' + name for name in APPS), stdout=sp.DEVNULL)
+            attachments.capture_later(sql)
+
+        def discard_stores():
+            # MySQL has already gone. Remove the portal and external volume before any restore.
+            attachments.discard()
+            containers.remove(network + '-portal-service')
             docker('rm', '-fv', broker_id, stdout=sp.DEVNULL)
             containers.remove(network + '-rabbitmq')
             if volume_present(old_volume):
                 raise RuntimeError('Original broker volume survived removal')
 
-        recovered = database.recover(snapshot, on_loss=discard_broker)
+        recovered = database.recover(snapshot, after_cutoff=after_cutoff, on_loss=discard_stores)
         replacement = start_broker()
         assert data_volume(replacement, '/var/lib/rabbitmq') != old_volume
         probe('blank')
@@ -215,7 +234,8 @@ def main(boot, jdk, folder):
         for name in APPS[:3]:
             docker('start', network + '-' + name, stdout=sp.DEVNULL)
             probe(name)
-        docker('start', *(network + '-' + name for name in ROUTES), stdout=sp.DEVNULL)
+        launch('portal-service')
+        docker('start', *(network + '-' + name for name in ROUTES if name != 'portal-service'), stdout=sp.DEVNULL)
         assert json.loads(probe('all')) == expected, 'API or registry changed after restoration'
         probe('rejoined')
         return recovered
@@ -251,11 +271,13 @@ def main(boot, jdk, folder):
             probe('disposed', [str(approved), str(rejected)])
             snapshot = finish_backup()
             loss = strand(client)
-            recovery = restore(evidence, snapshot)
+            recovery = restore(evidence, snapshot, client)
             replayed = reconcile(loss)
             client.stdin.write('restored\n')
             client.stdin.flush()
             recovered = json.loads(client.stdout.readline())
+            evidence['attachments'] = {**attachments.verify(), 'downloads': recovered.pop('downloads')}
+            print('Verified external attachments:', evidence['attachments'], flush=True)
             evidence['dualLoss'] = {**loss, 'events': recovered.pop('resumed')}
             print('Verified simultaneous loss:', evidence['dualLoss'], flush=True)
             evidence['restore'] = {**recovery, **recovered}

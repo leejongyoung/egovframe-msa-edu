@@ -3,6 +3,7 @@ import json
 from urllib.error import HTTPError
 from uuid import UUID
 
+from attachments import API, FILES, upload, verify_files
 from broker_recovery import acknowledged, replay
 from probe import ready
 from reservation import ITEM, REQUESTS, RESERVES, fetch, http, login, outcome, payload_for, register, rejected_detail
@@ -24,20 +25,30 @@ def check():
     url = ITEM.rsplit('/', 1)[0] + '/105'
     item = fetch(url, bearer=bearer)
     assert item['inventoryQty'] == 3
+    code = upload(bearer, FILES)
     ids = []
     for accepted in (True, False):
-        order = fetch(REQUESTS, bearer=bearer, payload=payload_for(item, 2), status=201)
+        payload = payload_for(item, 2)
+        if accepted:
+            payload['attachmentCode'] = code
+        order = fetch(REQUESTS, bearer=bearer, payload=payload, status=201)
         reservation = str(UUID(order['reserveId']))
         assert outcome(reservation, bearer) is accepted
         ids.append(reservation)
     assert [outcome(key, bearer) for key in ids] == [True, False]
     assert fetch(url, bearer=bearer)['inventoryQty'] == 1
+    original = verify_files(bearer, ids[0], code, 0)
     ready('initial acknowledgements', lambda: acknowledged(2))
     print(json.dumps(ids), flush=True)
     if input() != 'submit':
         raise RuntimeError('Expected inventory locks')
     stranded = submit_pending(bearer)
     print('submitted', flush=True)
+    if input() != 'after-cutoff':
+        raise RuntimeError('Expected a selected recovery point')
+    later = upload(bearer, [('later.txt', 'text/plain', b'not part of the snapshot')])
+    assert later != code and len(fetch(API + 'attachments/' + later, bearer=bearer)) == 1
+    print('uploaded', flush=True)
     if input() != 'restored':
         raise RuntimeError('Expected restored MySQL and restarted services')
     bearer, restored_owner = login(account)
@@ -47,6 +58,9 @@ def check():
     detail = fetch(RESERVES + ids[0], bearer=bearer)
     assert detail['userId'] == owner and detail['reserveStatusId'] == 'approve'
     assert detail['reserveItem']['inventoryQty'] == 1
+    assert detail['attachmentCode'] == code
+    assert verify_files(bearer, ids[0], code, 1) == original
+    assert fetch(API + 'attachments/' + later, bearer=bearer) == []
     rejected_detail(ids[1], bearer)
     resumed = [outcome(key, bearer) for key in stranded]
     assert resumed == [True, False, True]
@@ -56,7 +70,7 @@ def check():
         assert restored['userId'] == owner and restored['reserveStatusId'] == 'approve'
         assert restored['reserveItemId'] == item_id and restored['reserveItem']['inventoryQty'] == left
     print(json.dumps({'events': events, 'remaining': detail['reserveItem']['inventoryQty'],
-                      'resumed': resumed}), flush=True)
+                      'resumed': resumed, 'downloads': len(original)}), flush=True)
     if input() != 'pruned':
         raise RuntimeError('Expected completed maintenance')
     for key in ids:

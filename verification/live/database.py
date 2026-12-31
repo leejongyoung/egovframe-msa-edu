@@ -171,7 +171,7 @@ class FixtureDatabase:
             changes.seek(0)
             sp.run(self._command('mysql', '--binary-mode'), stdin=changes, stderr=sp.PIPE, check=True)
 
-    def recover(self, snapshot, *, on_loss=None):
+    def recover(self, snapshot, *, after_cutoff=None, on_loss=None):
         # The recorded position is an independent oracle, never an input to the time search.
         backup, start, baseline, original, concurrent = snapshot
         expected_position = self._position()
@@ -197,6 +197,9 @@ class FixtureDatabase:
             expected = self._dump(reference)
         if baseline == expected or expected_position != self._position():
             raise RuntimeError('Expected a changed but quiescent recovery point')
+
+        if after_cutoff is not None:
+            after_cutoff()
 
         # A committed cross-schema change after the target must not leak into the restored state.
         changed = self.query('''START TRANSACTION;
