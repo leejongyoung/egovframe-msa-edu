@@ -13,7 +13,8 @@ from uuid import UUID
 from concurrent.futures import ThreadPoolExecutor
 from zipfile import ZipFile
 
-from database import FixtureDatabase
+from broker_recovery import pending as pending_bookings
+from database import FixtureDatabase, data_volume, volume_present
 from probe import ROUTES, ready
 from results_db import prune, upgrade
 
@@ -69,7 +70,7 @@ def main(boot, jdk, folder):
         raise ValueError('Unexpected JVM: ' + runtime)
     print('Build:', version.splitlines()[0], 'runtime:', runtime.splitlines()[0], flush=True)
     jars = {name: package(name, boot) for name in APPS}
-    network = 'msa-' + secrets.token_hex(7)
+    network = 'msa-dual4-' + secrets.token_hex(7)
     containers = []
     credentials = {k: secrets.token_hex(20) for k in ['DB_PASSWORD', 'EUREKA_PASSWORD', 'BUS_PASSWORD']}
     marker = 'live-' + secrets.token_hex(6)
@@ -89,8 +90,14 @@ def main(boot, jdk, folder):
         args = ['run', '-d', '--name', container, '--network', network, '--network-alias', name]
         for key in env:
             args.extend(['-e', key])
-        docker(*args, *options, image, *command, env={**os.environ, **env}, stdout=sp.DEVNULL)
+        created = docker(*args, *options, image, *command, env={**os.environ, **env}, stdout=sp.PIPE)
         containers.append(container)
+        return created.stdout.strip()
+
+    def start_broker():
+        return start('rabbitmq', BUS, {'RABBITMQ_DEFAULT_USER': 'bus',
+                                       'RABBITMQ_DEFAULT_PASS': credentials['BUS_PASSWORD'],
+                                       'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS': '+S 2:2'})
 
     def launch(name, replica=None):
         env = dict(common)
@@ -167,20 +174,72 @@ def main(boot, jdk, folder):
               NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit'),
              (105, '보관 기간 검증', 101, 'education', 3, 3,
               NOW() + INTERVAL 3 DAY, NOW() + INTERVAL 4 DAY, 'internet', 'realtime',
+              NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit'),
+             (106, '재고 판정 복구', 101, 'education', 5, 5,
+              NOW() + INTERVAL 3 DAY, NOW() + INTERVAL 4 DAY, 'internet', 'realtime',
+              NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit'),
+             (107, '대기 신청 복구', 101, 'education', 2, 2,
+              NOW() + INTERVAL 3 DAY, NOW() + INTERVAL 4 DAY, 'internet', 'realtime',
               NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit');
         """)
 
+    def strand(client):
+        # Hold the third request until the first two decisions are queued without a consumer.
+        with hold_stock(107):
+            with hold_stock(106):
+                client.stdin.write('submit\n')
+                client.stdin.flush()
+                assert client.stdout.readline().strip() == 'submitted'
+                probe('queued')
+                docker('kill', network + '-reserve-request-service', stdout=sp.DEVNULL)
+            probe('split')
+            docker('kill', network + '-reserve-item-service', stdout=sp.DEVNULL)
+        return json.loads(probe('stranded'))
+
     def restore(expected, snapshot):
-        # Both durable queues are drained. Stop all writers, not just the reservation services.
         docker('stop', '-t', '15', *(network + '-' + name for name in APPS), stdout=sp.DEVNULL)
-        recovered = database.recover(snapshot)
+        old_volume = data_volume(broker_id, '/var/lib/rabbitmq')
+
+        def discard_broker():
+            # MySQL's volume has already gone. Neither replacement has started.
+            docker('rm', '-fv', broker_id, stdout=sp.DEVNULL)
+            containers.remove(network + '-rabbitmq')
+            if volume_present(old_volume):
+                raise RuntimeError('Original broker volume survived removal')
+
+        recovered = database.recover(snapshot, on_loss=discard_broker)
+        replacement = start_broker()
+        assert data_volume(replacement, '/var/lib/rabbitmq') != old_volume
+        probe('blank')
         assert upgrade(sql) == [], 'Restored result tables need migration'
         for name in APPS[:3]:
             docker('start', network + '-' + name, stdout=sp.DEVNULL)
             probe(name)
         docker('start', *(network + '-' + name for name in ROUTES), stdout=sp.DEVNULL)
         assert json.loads(probe('all')) == expected, 'API or registry changed after restoration'
+        probe('rejoined')
         return recovered
+
+    def reconcile(loss):
+        orders, decisions = pending_bookings(sql)
+        assert sorted(decisions) == [0, 1] and len(orders) == 3
+        assert len(orders) - len(decisions) == loss['lostRequests'] and len(decisions) == loss['lostResults']
+        stock = 'SELECT inventory_qty FROM reserve_item WHERE reserve_item_id IN (106,107) ORDER BY reserve_item_id;'
+        assert sql(stock).split() == ['3', '2']
+        docker('run', '--rm', '-i', '--network', network, '-e', 'BUS_PASSWORD',
+               '-v', f'{ROOT}/verification/live:/live:ro', PY, 'python', '-B', '/live/broker_recovery.py',
+               env={**os.environ, 'BUS_PASSWORD': credentials['BUS_PASSWORD']}, input=json.dumps(orders))
+        assert pending_bookings(sql) == ([], []), 'Reconciliation left requests eligible for another pass'
+        remaining = list(map(int, sql(stock).split()))
+        assert remaining == [3, 1]
+        state = sql('''SELECT COUNT(*), SUM(i.accepted), SUM(i.accepted=s.accepted)
+                       FROM reserve_inventory_result i JOIN reservation.reserve_stream_result s USING (reserve_id)
+                       WHERE i.reserve_item_id IN (106,107);
+                       SELECT COUNT(*), SUM(reserve_status_id='approve') FROM reservation.reserve
+                       WHERE reserve_item_id IN (106,107);''')
+        assert state.split() == ['3', '2', '3', '2', '2']
+        loss.update(replayed=len(orders), remaining=remaining)
+        return [order['reserveId'] for order in orders]
 
     def retention(evidence, finish_backup):
         # First bookings in a fresh broker: require acknowledgements for both deliveries on both queues.
@@ -190,12 +249,17 @@ def main(boot, jdk, folder):
                       env={**os.environ, 'BUS_PASSWORD': credentials['BUS_PASSWORD']}) as client:
             approved, rejected = map(UUID, json.loads(client.stdout.readline()))
             probe('disposed', [str(approved), str(rejected)])
-            recovery = restore(evidence, finish_backup())
+            snapshot = finish_backup()
+            loss = strand(client)
+            recovery = restore(evidence, snapshot)
+            replayed = reconcile(loss)
             client.stdin.write('restored\n')
             client.stdin.flush()
             recovered = json.loads(client.stdout.readline())
+            evidence['dualLoss'] = {**loss, 'events': recovered.pop('resumed')}
+            print('Verified simultaneous loss:', evidence['dualLoss'], flush=True)
             evidence['restore'] = {**recovery, **recovered}
-            probe('disposed', [str(approved), str(rejected)])
+            probe('disposed', [str(approved), str(rejected), *replayed])
             pair = f"('{approved}','{rejected}')"
             assert prune(sql, 30) == 0
             sql(f'''UPDATE reservation.reserve_stream_result SET recorded_at=NOW(6) - INTERVAL 31 DAY
@@ -400,8 +464,7 @@ def main(boot, jdk, folder):
         start('portal', portal_image, {}, '--shm-size=512m',
               '-v', f'{ROOT}/verification/live/reconnect.mjs:/browser/reconnect.mjs:ro')
         database.start(initialize=True)
-        start('rabbitmq', BUS, {'RABBITMQ_DEFAULT_USER': 'bus', 'RABBITMQ_DEFAULT_PASS': credentials['BUS_PASSWORD'],
-                                'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS': '+S 2:2'})
+        broker_id = start_broker()
         start('zipkin', TRACE, {'JAVA_OPTS': '-XX:ActiveProcessorCount=2 -Xmx256m'})
         mail_password = start_mail(start, folder)
         probe('infra')

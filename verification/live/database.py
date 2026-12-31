@@ -13,6 +13,18 @@ from probe import ready
 from recovery_time import locate
 
 
+def volume_present(name):
+    return name in sp.check_output(['docker', 'volume', 'ls', '-q', '--filter', 'name=' + name], text=True).splitlines()
+
+
+def data_volume(container, destination):
+    fmt = '{{range .Mounts}}{{if eq .Destination "' + destination + '"}}{{.Name}}{{end}}{{end}}'
+    name = sp.check_output(['docker', 'inspect', '-f', fmt, container], text=True).strip()
+    if not name or not volume_present(name):
+        raise RuntimeError('Expected a disposable data volume at ' + destination)
+    return name
+
+
 class FixtureDatabase:
     def __init__(self, image, network='none', password=None):
         self.image = image
@@ -53,17 +65,6 @@ class FixtureDatabase:
     def query(self, statement):
         return sp.run(self._command('mysql', '-BN'), text=True, input=statement,
                       stdout=sp.PIPE, check=True).stdout.rstrip('\n')
-
-    def _volume(self):
-        fmt = '{{range .Mounts}}{{if eq .Destination "/var/lib/mysql"}}{{.Name}}{{end}}{{end}}'
-        name = sp.check_output(['docker', 'inspect', '-f', fmt, self.container], text=True).strip()
-        if not name or not self._present(name):
-            raise RuntimeError('Expected a disposable MySQL data volume')
-        return name
-
-    @staticmethod
-    def _present(name):
-        return name in sp.check_output(['docker', 'volume', 'ls', '-q', '--filter', 'name=' + name], text=True).splitlines()
 
     def _dump_command(self, *options):
         return self._command('mysqldump', '--single-transaction', '--quick', '--hex-blob',
@@ -119,13 +120,14 @@ class FixtureDatabase:
                     return self.query(query) == '1'
 
                 def finish():
-                    if not waiting() or int(self.query(ledger)) <= original:
+                    concurrent = int(self.query(ledger)) - original
+                    if not waiting() or concurrent <= 0:
                         raise RuntimeError('No inventory decisions committed during backup')
                     guard.stdin.close()
                     if guard.wait(timeout=10) or dump.wait(timeout=60):
                         raise RuntimeError('Online backup failed')
                     start, checksum = self._manifest(backup)
-                    return backup, start, checksum, original
+                    return backup, start, checksum, original, concurrent
 
                 try:
                     ready('active snapshot read', waiting, 30)
@@ -169,9 +171,9 @@ class FixtureDatabase:
             changes.seek(0)
             sp.run(self._command('mysql', '--binary-mode'), stdin=changes, stderr=sp.PIPE, check=True)
 
-    def recover(self, snapshot):
+    def recover(self, snapshot, *, on_loss=None):
         # The recorded position is an independent oracle, never an input to the time search.
-        backup, start, baseline, original = snapshot
+        backup, start, baseline, original, concurrent = snapshot
         expected_position = self._position()
         cutoff = self._utc()
         if self.legacy:
@@ -190,7 +192,7 @@ class FixtureDatabase:
         if set(counts) != {'msaportal', 'reservation'}:
             raise RuntimeError('Missing application database')
         server = self.query('SELECT @@server_uuid;')
-        volume = self._volume()
+        volume = data_volume(self.container, '/var/lib/mysql')
         with tempfile.TemporaryFile() as reference:
             expected = self._dump(reference)
         if baseline == expected or expected_position != self._position():
@@ -215,10 +217,13 @@ class FixtureDatabase:
             if target != expected_position:
                 raise RuntimeError(f'Unexpected log boundary for {cutoff.isoformat()}: {target} != {expected_position}')
             self.close()
-            if self._present(volume):
+            if volume_present(volume):
                 raise RuntimeError('Original MySQL volume survived removal')
+            if on_loss is not None:
+                on_loss()
             self.start()
-            if self._volume() == volume or self.query('SELECT @@server_uuid;') == server or self.query(inventory):
+            if (data_volume(self.container, '/var/lib/mysql') == volume
+                    or self.query('SELECT @@server_uuid;') == server or self.query(inventory)):
                 raise RuntimeError('Restore target is not a new empty server')
             sp.run(self._command('mysql'), stdin=backup, stderr=sp.PIPE, check=True)
             with tempfile.TemporaryFile() as restored:
@@ -233,7 +238,6 @@ class FixtureDatabase:
         if self.password:
             # System schemas and accounts are not part of the application snapshot.
             self.query("GRANT ALL ON reservation.* TO 'msaportal'@'%';")
-        concurrent = int(self.query('SELECT COUNT(*) FROM msaportal.reserve_inventory_result;')) - original
         print('Verified online PITR:', counts, cutoff.isoformat(), start, 'through', target,
               'excluding', end, 'concurrent decisions:', concurrent, flush=True)
         return {'tables': counts, 'logFiles': len(logs), 'excludedUpdates': len(changed),

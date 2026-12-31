@@ -139,6 +139,14 @@ def event_state(stage):
         return (queue['durable'] and queue.get('consumers') == consumers
                 and queue.get('messages_ready') == waiting and queue.get('messages_unacknowledged') == processing)
 
+    if stage == 'queued':
+        return orders.get('messages') == 3 and orders.get('messages_unacknowledged', 0) >= 1
+    if stage == 'split':
+        return matches(orders, 1, 0, 1) and matches(results, 0, 2, 0)
+    if stage == 'stranded':
+        if matches(orders, 0, 1, 0) and matches(results, 0, 2, 0):
+            return {'lostRequests': orders['messages_ready'], 'lostResults': results['messages_ready']}
+        return False
     if stage == 'contending':
         return orders.get('consumers') == 2 and orders.get('messages_unacknowledged', 0) >= 2
     if stage == 'in-flight':
@@ -176,6 +184,10 @@ if __name__ == '__main__':
         ready('MySQL', database)
         ready('RabbitMQ', lambda: broker('overview')['rabbitmq_version'])
         ready('Zipkin', lambda: request('http://zipkin:9411/health')['status'] == 'UP')
+    elif stage == 'blank':
+        ready('replacement RabbitMQ', lambda: broker('overview')['rabbitmq_version'])
+        assert not broker('queues'), 'Replacement broker retained old queues'
+        assert not any(e['name'] and not e['name'].startswith('amq.') for e in broker('exchanges'))
     elif stage == 'config':
         ready('config', lambda: healthy('http://config:8888'))
         source = request('http://config:8888/board-service/default')['propertySources']
@@ -191,4 +203,7 @@ if __name__ == '__main__':
         ready('SSE queue disposal', lambda: not booked.intersection(q['name'] for q in broker('queues')), 35)
     else:
         # Do not warm up the catalogue before the first real detail request.
-        ready(stage, lambda: event_state(stage), 120 if stage in ('rejoined', 'replicas', 'outcomes', 'redelivered') else 30)
+        result = ready(stage, lambda: event_state(stage),
+                       120 if stage in ('rejoined', 'replicas', 'outcomes', 'redelivered') else 30)
+        if stage == 'stranded':
+            print(json.dumps(result))

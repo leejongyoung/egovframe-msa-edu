@@ -1,34 +1,21 @@
-"""Verify post-expiry behavior using the test network's real consumer queues."""
-from base64 import b64encode
+"""Observe booking outcomes across storage loss and expiry using the original customer's account."""
 import json
-import os
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
 from uuid import UUID
 
-from probe import broker, ready
+from broker_recovery import acknowledged, replay
+from probe import ready
 from reservation import ITEM, REQUESTS, RESERVES, fetch, http, login, outcome, payload_for, register, rejected_detail
 
-ORDERS = 'reserve-request.topic.reserved'
-RESULTS = 'inventory-updated.topic.reserved'
 
-
-def acknowledged(expected):
-    queues = {q['name']: q for q in broker('queues') if q['name'] in (ORDERS, RESULTS)}
-    return len(queues) == 2 and all(q.get('message_stats', {}).get('ack') == expected
-                                    and q.get('messages') == 0 for q in queues.values())
-
-
-def replay(reservation):
-    body = json.dumps({'reserveId': reservation, 'reserveItemId': 105, 'reserveQty': 2})
-    message = {'properties': {'content_type': 'application/json', 'delivery_mode': 2},
-               'routing_key': ORDERS, 'payload': body, 'payload_encoding': 'string'}
-    auth = b64encode(('bus:' + os.environ['BUS_PASSWORD']).encode()).decode()
-    request = Request('http://rabbitmq:15672/api/exchanges/%2F/amq.default/publish',
-                      data=json.dumps(message).encode(),
-                      headers={'Authorization': 'Basic ' + auth, 'Content-Type': 'application/json'})
-    with urlopen(request, timeout=10) as response:
-        assert json.load(response)['routed']
+def submit_pending(bearer):
+    # Keep these IDs only for verifying the response. Recovery reads its inputs from MySQL.
+    orders = []
+    for item_id, quantity in [(106, 2), (106, 4), (107, 1)]:
+        item = fetch(ITEM.rsplit('/', 1)[0] + '/' + str(item_id), bearer=bearer)
+        order = fetch(REQUESTS, bearer=bearer, payload=payload_for(item, quantity), status=201)
+        orders.append(str(UUID(order['reserveId'])))
+    return orders
 
 
 def check():
@@ -47,6 +34,10 @@ def check():
     assert fetch(url, bearer=bearer)['inventoryQty'] == 1
     ready('initial acknowledgements', lambda: acknowledged(2))
     print(json.dumps(ids), flush=True)
+    if input() != 'submit':
+        raise RuntimeError('Expected inventory locks')
+    stranded = submit_pending(bearer)
+    print('submitted', flush=True)
     if input() != 'restored':
         raise RuntimeError('Expected restored MySQL and restarted services')
     bearer, restored_owner = login(account)
@@ -57,13 +48,21 @@ def check():
     assert detail['userId'] == owner and detail['reserveStatusId'] == 'approve'
     assert detail['reserveItem']['inventoryQty'] == 1
     rejected_detail(ids[1], bearer)
-    print(json.dumps({'events': events, 'remaining': detail['reserveItem']['inventoryQty']}), flush=True)
+    resumed = [outcome(key, bearer) for key in stranded]
+    assert resumed == [True, False, True]
+    rejected_detail(stranded[1], bearer)
+    for key, item_id, left in [(stranded[0], 106, 3), (stranded[2], 107, 1)]:
+        restored = fetch(RESERVES + key, bearer=bearer)
+        assert restored['userId'] == owner and restored['reserveStatusId'] == 'approve'
+        assert restored['reserveItemId'] == item_id and restored['reserveItem']['inventoryQty'] == left
+    print(json.dumps({'events': events, 'remaining': detail['reserveItem']['inventoryQty'],
+                      'resumed': resumed}), flush=True)
     if input() != 'pruned':
         raise RuntimeError('Expected completed maintenance')
     for key in ids:
-        replay(key)
+        replay({'reserveId': key, 'reserveItemId': 105, 'reserveQty': 2})
 
-    ready('late order and decision acknowledgements', lambda: acknowledged(4), 45)
+    ready('late order and decision acknowledgements', lambda: acknowledged(len(stranded) + len(ids)), 45)
     for key in ids:
         try:
             with http(REQUESTS + '/direct/' + key, bearer=bearer, stream=True):
