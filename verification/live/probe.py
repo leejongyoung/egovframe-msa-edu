@@ -156,7 +156,14 @@ def event_state(stage):
         return (matches(orders, 1, 0, 0) and matches(results, 1, 0, 0)
                 and routed_to('reserve-item-service', 8090) and routed_to('reserve-request-service', 8091))
     if stage == 'replicas':
-        return matches(orders, 2, 0, 0) and matches(results, 1, 0, 0)
+        if not matches(orders, 2, 0, 0) or not matches(results, 1, 0, 0):
+            return False
+        # A second broker consumer does not imply that both HTTP instances are ready.
+        apps = request(DISCOVERY, ('registry', 'EUREKA_PASSWORD'))['applications']['application']
+        workers = next((app['instance'] for app in apps if app['name'].lower() == 'reserve-item-service'), [])
+        return (len(workers) == 2 and all(worker['status'] == 'UP' for worker in workers)
+                and healthy('http://reserve-item-service:8090') and healthy('http://reserve-item-peer:8090')
+                and routed_to('reserve-item-service', 8090))
     raise ValueError(stage)
 
 

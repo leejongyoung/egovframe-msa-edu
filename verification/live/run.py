@@ -13,6 +13,7 @@ from uuid import UUID
 from concurrent.futures import ThreadPoolExecutor
 from zipfile import ZipFile
 
+from database import FixtureDatabase
 from probe import ROUTES, ready
 from results_db import prune, upgrade
 
@@ -126,6 +127,7 @@ def main(boot, jdk, folder):
         start(instance, jvm, env, *options, command=['java', '-XX:ActiveProcessorCount=2', '-XX:TieredStopAtLevel=1', '-Xms64m', '-Xmx440m',
                                                     '-Xss512k', '-jar', 'service.jar', *args])
 
+    database = FixtureDatabase(DB, network, credentials['DB_PASSWORD'])
     mysql = ['exec', '-i', network + '-mysql', 'sh', '-ec',
              'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -h127.0.0.1 -u"$MYSQL_USER" --default-character-set=utf8mb4 -BN --unbuffered msaportal']
 
@@ -168,13 +170,31 @@ def main(boot, jdk, folder):
               NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit');
         """)
 
-    def retention():
+    def restore(expected):
+        # Both durable queues are drained. Stop all writers, not just the reservation services.
+        docker('stop', '-t', '15', *(network + '-' + name for name in APPS), stdout=sp.DEVNULL)
+        tables = database.recover()
+        assert upgrade(sql) == [], 'Restored result tables need migration'
+        for name in APPS[:3]:
+            docker('start', network + '-' + name, stdout=sp.DEVNULL)
+            probe(name)
+        docker('start', *(network + '-' + name for name in ROUTES), stdout=sp.DEVNULL)
+        assert json.loads(probe('all')) == expected, 'API or registry changed after restoration'
+        return tables
+
+    def retention(evidence):
         # First bookings in a fresh broker: require acknowledgements for both deliveries on both queues.
         cmd = ['docker', 'run', '--rm', '-i', '--network', network, '-e', 'BUS_PASSWORD',
                '-v', f'{ROOT}/verification/live:/live:ro', PY, 'python', '-Bu', '/live/retention.py']
         with sp.Popen(cmd, stdin=sp.PIPE, stdout=sp.PIPE, text=True,
                       env={**os.environ, 'BUS_PASSWORD': credentials['BUS_PASSWORD']}) as client:
             approved, rejected = map(UUID, json.loads(client.stdout.readline()))
+            probe('disposed', [str(approved), str(rejected)])
+            tables = restore(evidence)
+            client.stdin.write('restored\n')
+            client.stdin.flush()
+            recovered = json.loads(client.stdout.readline())
+            evidence['restore'] = {'tables': tables, **recovered}
             probe('disposed', [str(approved), str(rejected)])
             pair = f"('{approved}','{rejected}')"
             assert prune(sql, 30) == 0
@@ -379,10 +399,7 @@ def main(boot, jdk, folder):
                str(ROOT / 'frontend/portal'))
         start('portal', portal_image, {}, '--shm-size=512m',
               '-v', f'{ROOT}/verification/live/reconnect.mjs:/browser/reconnect.mjs:ro')
-        start('mysql', DB, {'MYSQL_USER': 'msaportal', 'MYSQL_DATABASE': 'msaportal',
-                            'MYSQL_PASSWORD': credentials['DB_PASSWORD'], 'MYSQL_RANDOM_ROOT_PASSWORD': 'yes',
-                            'TZ': 'Asia/Seoul'}, '-v', f'{ROOT}/docker-compose/mysql/init:/docker-entrypoint-initdb.d:ro',
-              command=['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci'])
+        database.start(initialize=True)
         start('rabbitmq', BUS, {'RABBITMQ_DEFAULT_USER': 'bus', 'RABBITMQ_DEFAULT_PASS': credentials['BUS_PASSWORD'],
                                 'RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS': '+S 2:2'})
         start('zipkin', TRACE, {'JAVA_OPTS': '-XX:ActiveProcessorCount=2 -Xmx256m'})
@@ -397,7 +414,7 @@ def main(boot, jdk, folder):
         evidence = json.loads(probe('all'))
         assert upgrade(sql) == [], 'Initial MySQL schema needs migration'
         seed()
-        evidence['retention'] = retention()
+        evidence['retention'] = retention(evidence)
         evidence['reservation'] = reservation()
         print('Verified reservation:', evidence['reservation'], flush=True)
         evidence['redelivery'] = redelivery()
@@ -421,6 +438,7 @@ def main(boot, jdk, folder):
                     out.write(logs.stdout + logs.stderr)
         raise
     finally:
+        database.close()
         if containers:
             docker('rm', '-fv', *containers, stdout=sp.DEVNULL)
         docker('network', 'rm', network, stdout=sp.DEVNULL)

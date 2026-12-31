@@ -1,19 +1,17 @@
 """Rehearse migration on an isolated MySQL instance with no host ports or existing volumes."""
 import argparse
-import os
 from pathlib import Path
-import secrets
-import subprocess as sp
 import sys
 
-from probe import ready
+from database import FixtureDatabase
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'docker-compose/mysql'))
 from reservation_results import BATCH, INVENTORY, STREAM, prune, upgrade
 
 
-def rehearse(sql):
+def rehearse(database):
+    sql = database.query
     item_schema = (ROOT / 'backend/reserve-item-service/src/main/resources/schema.sql').read_text()
     request_schema = (ROOT / 'backend/reserve-request-service/src/main/resources/schema.sql').read_text()
     sql('CREATE DATABASE msaportal; CREATE DATABASE reservation; USE msaportal; ' + item_schema
@@ -73,6 +71,10 @@ def rehearse(sql):
           FROM {INVENTORY} WHERE reserve_id LIKE 'batch-%';''')
     assert [prune(at_cutoff, 30, apply=True) for _ in range(3)] == [BATCH, 1, 0]
     assert sql(f'SELECT COUNT(*) FROM {INVENTORY};') == str(BATCH + 7)
+    database.recover()
+    assert upgrade(sql) == [] and prune(at_cutoff, 30) == 0
+    assert sql(f'SELECT COUNT(*) FROM {INVENTORY};') == str(BATCH + 7)
+    assert sql(f'SELECT COUNT(*) FROM {STREAM};') == '5'
     sql(f'ALTER TABLE {STREAM} DROP PRIMARY KEY;')
     try:
         upgrade(sql, apply=True)
@@ -87,18 +89,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('version', choices=['5.7', '8.4'])
     args = parser.parse_args()
-    container = sp.check_output(['docker', 'run', '-d', '--network', 'none', '-e', 'MYSQL_ROOT_PASSWORD',
-                                 'mysql:' + args.version], env={**os.environ,
-                                 'MYSQL_ROOT_PASSWORD': secrets.token_hex(24)}, text=True).strip()
-    client = ['docker', 'exec', '-i', container, 'sh', '-ec',
-              'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=TCP -h127.0.0.1 -uroot -BN --default-character-set=utf8mb4']
-
-    def query(statement):
-        return sp.run(client, input=statement, text=True, stdout=sp.PIPE, check=True).stdout.rstrip('\n')
-
+    database = FixtureDatabase('mysql:' + args.version)
     try:
-        ready('disposable MySQL', lambda: sp.run(client, input='SELECT 1;', text=True, capture_output=True).returncode == 0)
-        print('MySQL:', query('SELECT VERSION();'))
-        rehearse(query)
+        database.start()
+        print('MySQL:', database.query('SELECT VERSION();'))
+        rehearse(database)
     finally:
-        sp.run(['docker', 'rm', '-fv', container], check=True, stdout=sp.DEVNULL)
+        database.close()

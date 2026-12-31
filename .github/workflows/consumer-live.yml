@@ -1,7 +1,7 @@
-name: Live MSA reservation migration and retention
+name: Live MSA full database recovery after volume loss
 on:
   push:
-    branches: [test/spring7-reservation-retention]
+    branches: [test/spring7-reservation-restore]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Rehearse migration, partial DDL recovery and bounded cleanup
+      - name: Rehearse migration, cleanup and recovery onto a new MySQL volume
         run: python3 -B verification/live/results_db.py '${{ matrix.mysql }}'
   portal:
     if: github.repository == 'leejongyoung/egovframe-msa-edu'
@@ -78,7 +78,7 @@ jobs:
       - name: Check overlapping inventory transactions
         working-directory: backend/reserve-item-service
         run: ./gradlew --max-workers=2 -PbootVersion='${{ matrix.boot }}' test --tests InventoryContentionTest --tests ReserveItemServiceTest --tests ReserveItemApiControllerTest
-      - name: Exercise Chromium booking, Next.js SSE, post-commit crashes and contention
+      - name: Exercise full database recovery, Chromium booking, Next.js SSE, crashes and contention
         run: python3 -B verification/live/run.py '${{ matrix.boot }}' '${{ matrix.java }}'
       - uses: actions/upload-artifact@v4
         with:
@@ -110,6 +110,9 @@ jobs:
               results.append(result)
           assert not cells and all(result == results[0] for result in results)
           assert results[0]['reservation']['events'] == [True, False]
+          recovered = results[0]['restore']
+          assert recovered['events'] == [True, False] and recovered['remaining'] == 1
+          assert recovered['tables']['msaportal'] >= 27 and recovered['tables']['reservation'] >= 2
           assert results[0]['retention'] == {'removed': 2, 'keptDecisions': 2, 'lateDeliveries': 2, 'remaining': 3}
           assert results[0]['redelivery'] == {'initialStock': 5, 'remaining': 3, 'deducted': 2, 'approved': 1,
                                               'reconnected': True, 'browserPosts': 1, 'browserDetail': True}

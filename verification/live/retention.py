@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen
 from uuid import UUID
 
 from probe import broker, ready
-from reservation import ITEM, REQUESTS, RESERVES, fetch, http, login, outcome, payload_for, rejected_detail
+from reservation import ITEM, REQUESTS, RESERVES, fetch, http, login, outcome, payload_for, register, rejected_detail
 
 ORDERS = 'reserve-request.topic.reserved'
 RESULTS = 'inventory-updated.topic.reserved'
@@ -32,7 +32,8 @@ def replay(reservation):
 
 
 def check():
-    bearer, owner = login()
+    account = register()
+    bearer, owner = login(account)
     url = ITEM.rsplit('/', 1)[0] + '/105'
     item = fetch(url, bearer=bearer)
     assert item['inventoryQty'] == 3
@@ -46,6 +47,17 @@ def check():
     assert fetch(url, bearer=bearer)['inventoryQty'] == 1
     ready('initial acknowledgements', lambda: acknowledged(2))
     print(json.dumps(ids), flush=True)
+    if input() != 'restored':
+        raise RuntimeError('Expected restored MySQL and restarted services')
+    bearer, restored_owner = login(account)
+    assert restored_owner == owner
+    events = [outcome(key, bearer) for key in ids]
+    assert events == [True, False]
+    detail = fetch(RESERVES + ids[0], bearer=bearer)
+    assert detail['userId'] == owner and detail['reserveStatusId'] == 'approve'
+    assert detail['reserveItem']['inventoryQty'] == 1
+    rejected_detail(ids[1], bearer)
+    print(json.dumps({'events': events, 'remaining': detail['reserveItem']['inventoryQty']}), flush=True)
     if input() != 'pruned':
         raise RuntimeError('Expected completed maintenance')
     for key in ids:

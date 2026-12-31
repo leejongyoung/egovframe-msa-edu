@@ -38,9 +38,15 @@ def fetch(path, **kwargs):
         return json.load(response)
 
 
-def login():
+def register():
     account = {'email': f'{secrets.token_hex(6)}@example.invalid', 'password': 'Q7!' + secrets.token_hex(7)}
     assert fetch('/user-service/api/v1/users/join', payload={**account, 'userName': '예약검증'}, status=201) is True
+    return account
+
+
+def login(account=None):
+    if account is None:
+        account = register()
     with http('/user-service/login', payload=account) as response:
         bearer = response.headers['access-token']
         owner = response.headers['token-id']
