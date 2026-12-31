@@ -1,18 +1,22 @@
 """Restore both application schemas onto a new MySQL volume, never a host database."""
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 import hashlib
 import os
 from pathlib import Path
+import re
 import secrets
 import subprocess as sp
 import tempfile
 
 from probe import ready
+from recovery_time import locate
 
 
 class FixtureDatabase:
     def __init__(self, image, network='none', password=None):
         self.image = image
+        self.legacy = image == 'mysql:5.7'
         self.network = network
         self.password = password
         self.container = None
@@ -61,44 +65,84 @@ class FixtureDatabase:
     def _present(name):
         return name in sp.check_output(['docker', 'volume', 'ls', '-q', '--filter', 'name=' + name], text=True).splitlines()
 
-    def _dump(self, file):
-        # No dates or server GTIDs in the comparison. Keep binary data and schema settings.
-        command = self._command('mysqldump', '--single-transaction', '--quick', '--hex-blob',
-                                '--routines', '--events', '--triggers', '--set-gtid-purged=OFF',
-                                '--skip-comments', '--order-by-primary', '--skip-add-drop-table',
-                                '--databases', 'msaportal', 'reservation')
-        sp.run(command, stdout=file, check=True)
-        if not file.tell():
-            raise RuntimeError('Empty MySQL backup')
+    def _dump_command(self, *options):
+        return self._command('mysqldump', '--single-transaction', '--quick', '--hex-blob',
+                             '--master-data=2' if self.legacy else '--source-data=2',
+                             '--routines', '--events', '--triggers', '--set-gtid-purged=OFF',
+                             '--skip-comments', '--order-by-primary', '--skip-add-drop-table',
+                             *options, '--databases', 'msaportal', 'reservation')
+
+    @staticmethod
+    def _manifest(file):
         file.seek(0)
-        checksum = hashlib.sha256()
+        header = file.read(4096)
+        # Only the server-local coordinates differ after restoring onto another server.
+        marker = re.search(rb"^-- CHANGE (?:MASTER TO MASTER|REPLICATION SOURCE TO SOURCE)_LOG_FILE="
+                           rb"'(recovery-bin\.\d+)', (?:MASTER|SOURCE)_LOG_POS=(\d+);$", header, re.M)
+        if not marker:
+            raise RuntimeError('Missing consistent snapshot coordinates')
+        checksum = hashlib.sha256(header[:marker.start()] + header[marker.end():])
         for block in iter(lambda: file.read(1024 * 1024), b''):
             checksum.update(block)
         file.seek(0)
-        return checksum.digest()
+        return (marker[1].decode(), int(marker[2])), checksum.digest()
+
+    def _dump(self, file):
+        sp.run(self._dump_command(), stdout=file, check=True)
+        return self._manifest(file)[1]
 
     def _position(self):
-        status = 'SHOW MASTER STATUS' if self.image == 'mysql:5.7' else 'SHOW BINARY LOG STATUS'
+        status = 'SHOW MASTER STATUS' if self.legacy else 'SHOW BINARY LOG STATUS'
         name, offset, *_ = self.query(status + ';').split('\t')
         return name, int(offset)
 
     @contextmanager
     def snapshot(self):
-        # Take the initial dump while idle. Refuse ambiguous coordinates if a writer slips in.
-        with tempfile.TemporaryFile() as backup:
-            start = self._position()
-            checksum = self._dump(backup)
-            if self._position() != start:
-                raise RuntimeError('Binary log advanced during the base snapshot')
-            yield backup, start, checksum
+        # Hold only the dump reader at its first row, after its consistent read view is open.
+        # Booking writers never acquire this fixture-only advisory lock.
+        gate = 'online_snapshot'
+        predicate = f"IF(IS_USED_LOCK('{gate}')=CONNECTION_ID(),1,GET_LOCK('{gate}',180))"
+        query = f"""SELECT COUNT(*) FROM information_schema.processlist WHERE id<>CONNECTION_ID()
+                    AND state='User lock' AND info LIKE '%{gate}%'"""
+        ledger = 'SELECT COUNT(*) FROM msaportal.reserve_inventory_result;'
+        original = int(self.query(ledger))
+        with tempfile.TemporaryFile() as backup, sp.Popen(
+                self._command('mysql', '-BN', '--unbuffered'), text=True, stdin=sp.PIPE, stdout=sp.PIPE) as guard:
+            guard.stdin.write(f"SELECT GET_LOCK('{gate}',0);\n")
+            guard.stdin.flush()
+            if guard.stdout.readline().strip() != '1':
+                raise RuntimeError('Cannot synchronize backup reader')
+            with sp.Popen(self._dump_command('--where=' + predicate), stdout=backup) as dump:
+                def waiting():
+                    if dump.poll() is not None:
+                        raise RuntimeError('Backup exited before the concurrent writes')
+                    return self.query(query) == '1'
 
-    def _archive(self, folder, start, target):
-        # Close the last log only after a later transaction has committed in that same file.
+                def finish():
+                    if not waiting() or int(self.query(ledger)) <= original:
+                        raise RuntimeError('No inventory decisions committed during backup')
+                    guard.stdin.close()
+                    if guard.wait(timeout=10) or dump.wait(timeout=60):
+                        raise RuntimeError('Online backup failed')
+                    start, checksum = self._manifest(backup)
+                    return backup, start, checksum, original
+
+                try:
+                    ready('active snapshot read', waiting, 30)
+                    yield finish
+                finally:
+                    guard.stdin.close()
+
+    def _utc(self):
+        return datetime.fromisoformat(self.query('SELECT UTC_TIMESTAMP(6);')).replace(tzinfo=timezone.utc)
+
+    def _archive(self, folder, start, end):
+        # Archive the full interval, including the deliberately unwanted final transaction.
         self.query('FLUSH BINARY LOGS;')
         sizes = {name: int(size) for name, size, *_ in
                  (row.split('\t') for row in self.query('SHOW BINARY LOGS;').splitlines())}
-        first, last = (int(name.rsplit('.', 1)[1]) for name in (start[0], target[0]))
-        if first >= last or sizes.get(target[0], 0) <= target[1]:
+        first, last = (int(name.rsplit('.', 1)[1]) for name in (start[0], end[0]))
+        if first >= last or sizes.get(end[0], 0) < end[1]:
             raise RuntimeError('Expected a rotated log and a post-target transaction')
         logs = []
         for number in range(first, last + 1):
@@ -117,6 +161,7 @@ class FixtureDatabase:
     def _replay(self, reader, folder, logs, start, target):
         # mysqlbinlog applies the start position to the first file and stop to the last.
         # Decode completely before applying anything; never print SQL or upload row images.
+        logs = logs[:logs.index('/logs/' + target[0]) + 1]
         with tempfile.TemporaryFile() as changes:
             sp.run(['docker', 'run', '--rm', '--network', 'none', '-v', f'{folder}:/logs:ro', reader,
                     f'--start-position={start[1]}', f'--stop-position={target[1]}', *logs],
@@ -125,9 +170,13 @@ class FixtureDatabase:
             sp.run(self._command('mysql', '--binary-mode'), stdin=changes, stderr=sp.PIPE, check=True)
 
     def recover(self, snapshot):
-        # Stop all writers before recording the target. Only the base dump and raw logs survive.
-        backup, start, baseline = snapshot
-        target = self._position()
+        # The recorded position is an independent oracle, never an input to the time search.
+        backup, start, baseline, original = snapshot
+        expected_position = self._position()
+        cutoff = self._utc()
+        if self.legacy:
+            cutoff = cutoff.replace(microsecond=0) + timedelta(seconds=1)
+            ready('next UTC event second', lambda: self._utc() >= cutoff, 10)
         inventory = """SELECT table_schema, COUNT(*), SUM(engine='InnoDB')
                        FROM information_schema.tables WHERE table_schema IN ('msaportal','reservation')
                        GROUP BY table_schema ORDER BY table_schema;"""
@@ -144,7 +193,7 @@ class FixtureDatabase:
         volume = self._volume()
         with tempfile.TemporaryFile() as reference:
             expected = self._dump(reference)
-        if baseline == expected or target != self._position():
+        if baseline == expected or expected_position != self._position():
             raise RuntimeError('Expected a changed but quiescent recovery point')
 
         # A committed cross-schema change after the target must not leak into the restored state.
@@ -155,13 +204,16 @@ class FixtureDatabase:
             SELECT ROW_COUNT();
             COMMIT;''').splitlines()
         end = self._position()
-        if len(changed) != 2 or min(map(int, changed)) < 1 or end[0] != target[0] or end[1] <= target[1]:
+        if len(changed) != 2 or min(map(int, changed)) < 1 or end == expected_position:
             raise RuntimeError('Post-target updates were not logged in both databases')
 
         recipe = Path(__file__).with_name('Binlog.Dockerfile')
         reader = sp.check_output(['docker', 'build', '-q', '-'], input=recipe.read_text(), text=True).strip()
         with tempfile.TemporaryDirectory() as folder:
-            logs = self._archive(folder, start, target)
+            logs = self._archive(folder, start, end)
+            target = locate(reader, folder, logs, start, cutoff, self.legacy)
+            if target != expected_position:
+                raise RuntimeError(f'Unexpected log boundary for {cutoff.isoformat()}: {target} != {expected_position}')
             self.close()
             if self._present(volume):
                 raise RuntimeError('Original MySQL volume survived removal')
@@ -172,6 +224,8 @@ class FixtureDatabase:
             with tempfile.TemporaryFile() as restored:
                 if self._dump(restored) != baseline:
                     raise RuntimeError('Base restore differs from the original snapshot')
+            if int(self.query('SELECT COUNT(*) FROM msaportal.reserve_inventory_result;')) != original:
+                raise RuntimeError('Concurrent inventory decisions leaked into the base snapshot')
             self._replay(reader, folder, logs, start, target)
         with tempfile.TemporaryFile() as restored:
             if self.query(inventory) != tables or self._dump(restored) != expected:
@@ -179,5 +233,8 @@ class FixtureDatabase:
         if self.password:
             # System schemas and accounts are not part of the application snapshot.
             self.query("GRANT ALL ON reservation.* TO 'msaportal'@'%';")
-        print('Verified PITR:', counts, start, 'through', target, 'excluding', end, flush=True)
-        return {'tables': counts, 'logFiles': len(logs), 'excludedUpdates': len(changed)}
+        concurrent = int(self.query('SELECT COUNT(*) FROM msaportal.reserve_inventory_result;')) - original
+        print('Verified online PITR:', counts, cutoff.isoformat(), start, 'through', target,
+              'excluding', end, 'concurrent decisions:', concurrent, flush=True)
+        return {'tables': counts, 'logFiles': len(logs), 'excludedUpdates': len(changed),
+                'concurrentDecisions': concurrent}

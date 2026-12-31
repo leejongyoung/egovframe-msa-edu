@@ -48,15 +48,16 @@ def rehearse(database):
             continue
         raise AssertionError('Invalid retention window accepted')
 
-    with database.snapshot() as snapshot:
-        check_retention(database, snapshot)
+    with database.snapshot() as finish_backup:
+        check_retention(database, finish_backup)
 
 
-def check_retention(database, snapshot):
+def check_retention(database, finish_backup):
     sql = database.query
+    instant = int(sql('SELECT UNIX_TIMESTAMP();'))
 
     def at_cutoff(statement):
-        return sql("SET SESSION time_zone='+09:00'; SET timestamp=1900000000; " + statement)
+        return sql(f"SET SESSION time_zone='+09:00'; SET timestamp={instant}; " + statement)
 
     at_cutoff(f'''SET SESSION time_zone='+00:00';
         INSERT INTO {INVENTORY} VALUES ('boundary',7,1,1),('recent',7,1,1);
@@ -79,7 +80,8 @@ def check_retention(database, snapshot):
           FROM {INVENTORY} WHERE reserve_id LIKE 'batch-%';''')
     assert [prune(at_cutoff, 30, apply=True) for _ in range(3)] == [BATCH, 1, 0]
     assert sql(f'SELECT COUNT(*) FROM {INVENTORY};') == str(BATCH + 7)
-    recovery = database.recover(snapshot)
+    recovery = database.recover(finish_backup())
+    assert recovery['concurrentDecisions'] == BATCH + 3
     assert recovery['logFiles'] >= 2 and recovery['excludedUpdates'] == 2
     assert upgrade(sql) == [] and prune(at_cutoff, 30) == 0
     assert sql(f'SELECT COUNT(*) FROM {INVENTORY};') == str(BATCH + 7)

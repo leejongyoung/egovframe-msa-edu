@@ -182,7 +182,7 @@ def main(boot, jdk, folder):
         assert json.loads(probe('all')) == expected, 'API or registry changed after restoration'
         return recovered
 
-    def retention(evidence, snapshot):
+    def retention(evidence, finish_backup):
         # First bookings in a fresh broker: require acknowledgements for both deliveries on both queues.
         cmd = ['docker', 'run', '--rm', '-i', '--network', network, '-e', 'BUS_PASSWORD',
                '-v', f'{ROOT}/verification/live:/live:ro', PY, 'python', '-Bu', '/live/retention.py']
@@ -190,7 +190,7 @@ def main(boot, jdk, folder):
                       env={**os.environ, 'BUS_PASSWORD': credentials['BUS_PASSWORD']}) as client:
             approved, rejected = map(UUID, json.loads(client.stdout.readline()))
             probe('disposed', [str(approved), str(rejected)])
-            recovery = restore(evidence, snapshot)
+            recovery = restore(evidence, finish_backup())
             client.stdin.write('restored\n')
             client.stdin.flush()
             recovered = json.loads(client.stdout.readline())
@@ -413,10 +413,10 @@ def main(boot, jdk, folder):
             list(workers.map(launch, ROUTES))
         evidence = json.loads(probe('all'))
         assert upgrade(sql) == [], 'Initial MySQL schema needs migration'
-        with database.snapshot() as snapshot:
+        with database.snapshot() as finish_backup:
             seed()
             database.query('FLUSH BINARY LOGS;')
-            evidence['retention'] = retention(evidence, snapshot)
+            evidence['retention'] = retention(evidence, finish_backup)
         evidence['reservation'] = reservation()
         print('Verified reservation:', evidence['reservation'], flush=True)
         evidence['redelivery'] = redelivery()
