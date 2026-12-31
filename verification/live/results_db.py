@@ -48,6 +48,13 @@ def rehearse(database):
             continue
         raise AssertionError('Invalid retention window accepted')
 
+    with database.snapshot() as snapshot:
+        check_retention(database, snapshot)
+
+
+def check_retention(database, snapshot):
+    sql = database.query
+
     def at_cutoff(statement):
         return sql("SET SESSION time_zone='+09:00'; SET timestamp=1900000000; " + statement)
 
@@ -64,6 +71,7 @@ def rehearse(database):
     assert sql(f'SELECT reserve_id FROM {STREAM} ORDER BY reserve_id;').split() == [
         'boundary', 'mismatch', 'no-ledger', 'pending', 'recent']
     assert sql(f'SELECT COUNT(*) FROM {INVENTORY};') == '6'
+    sql('FLUSH BINARY LOGS;')
     values = ','.join(f"('batch-{i:04}',7,1,1)" for i in range(BATCH + 1))
     at_cutoff(f'''INSERT INTO {INVENTORY} VALUES {values};
         INSERT INTO {STREAM} (reserve_id,user_id,accepted,recorded_at)
@@ -71,7 +79,8 @@ def rehearse(database):
           FROM {INVENTORY} WHERE reserve_id LIKE 'batch-%';''')
     assert [prune(at_cutoff, 30, apply=True) for _ in range(3)] == [BATCH, 1, 0]
     assert sql(f'SELECT COUNT(*) FROM {INVENTORY};') == str(BATCH + 7)
-    database.recover()
+    recovery = database.recover(snapshot)
+    assert recovery['logFiles'] >= 2 and recovery['excludedUpdates'] == 2
     assert upgrade(sql) == [] and prune(at_cutoff, 30) == 0
     assert sql(f'SELECT COUNT(*) FROM {INVENTORY};') == str(BATCH + 7)
     assert sql(f'SELECT COUNT(*) FROM {STREAM};') == '5'

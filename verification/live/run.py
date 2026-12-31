@@ -170,19 +170,19 @@ def main(boot, jdk, folder):
               NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 'fcfs', 'no-limit');
         """)
 
-    def restore(expected):
+    def restore(expected, snapshot):
         # Both durable queues are drained. Stop all writers, not just the reservation services.
         docker('stop', '-t', '15', *(network + '-' + name for name in APPS), stdout=sp.DEVNULL)
-        tables = database.recover()
+        recovered = database.recover(snapshot)
         assert upgrade(sql) == [], 'Restored result tables need migration'
         for name in APPS[:3]:
             docker('start', network + '-' + name, stdout=sp.DEVNULL)
             probe(name)
         docker('start', *(network + '-' + name for name in ROUTES), stdout=sp.DEVNULL)
         assert json.loads(probe('all')) == expected, 'API or registry changed after restoration'
-        return tables
+        return recovered
 
-    def retention(evidence):
+    def retention(evidence, snapshot):
         # First bookings in a fresh broker: require acknowledgements for both deliveries on both queues.
         cmd = ['docker', 'run', '--rm', '-i', '--network', network, '-e', 'BUS_PASSWORD',
                '-v', f'{ROOT}/verification/live:/live:ro', PY, 'python', '-Bu', '/live/retention.py']
@@ -190,11 +190,11 @@ def main(boot, jdk, folder):
                       env={**os.environ, 'BUS_PASSWORD': credentials['BUS_PASSWORD']}) as client:
             approved, rejected = map(UUID, json.loads(client.stdout.readline()))
             probe('disposed', [str(approved), str(rejected)])
-            tables = restore(evidence)
+            recovery = restore(evidence, snapshot)
             client.stdin.write('restored\n')
             client.stdin.flush()
             recovered = json.loads(client.stdout.readline())
-            evidence['restore'] = {'tables': tables, **recovered}
+            evidence['restore'] = {**recovery, **recovered}
             probe('disposed', [str(approved), str(rejected)])
             pair = f"('{approved}','{rejected}')"
             assert prune(sql, 30) == 0
@@ -413,8 +413,10 @@ def main(boot, jdk, folder):
             list(workers.map(launch, ROUTES))
         evidence = json.loads(probe('all'))
         assert upgrade(sql) == [], 'Initial MySQL schema needs migration'
-        seed()
-        evidence['retention'] = retention(evidence)
+        with database.snapshot() as snapshot:
+            seed()
+            database.query('FLUSH BINARY LOGS;')
+            evidence['retention'] = retention(evidence, snapshot)
         evidence['reservation'] = reservation()
         print('Verified reservation:', evidence['reservation'], flush=True)
         evidence['redelivery'] = redelivery()

@@ -1,7 +1,7 @@
-name: Live MSA full database recovery after volume loss
+name: Live MSA point-in-time recovery across rotated MySQL logs
 on:
   push:
-    branches: [test/spring7-reservation-restore]
+    branches: [test/spring7-reservation-pitr]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Rehearse migration, cleanup and recovery onto a new MySQL volume
+      - name: Rehearse migration, cleanup and point-in-time recovery on a new volume
         run: python3 -B verification/live/results_db.py '${{ matrix.mysql }}'
   portal:
     if: github.repository == 'leejongyoung/egovframe-msa-edu'
@@ -78,7 +78,7 @@ jobs:
       - name: Check overlapping inventory transactions
         working-directory: backend/reserve-item-service
         run: ./gradlew --max-workers=2 -PbootVersion='${{ matrix.boot }}' test --tests InventoryContentionTest --tests ReserveItemServiceTest --tests ReserveItemApiControllerTest
-      - name: Exercise full database recovery, Chromium booking, Next.js SSE, crashes and contention
+      - name: Exercise point-in-time recovery, Chromium booking, Next.js SSE, crashes and contention
         run: python3 -B verification/live/run.py '${{ matrix.boot }}' '${{ matrix.java }}'
       - uses: actions/upload-artifact@v4
         with:
@@ -111,6 +111,7 @@ jobs:
           assert not cells and all(result == results[0] for result in results)
           assert results[0]['reservation']['events'] == [True, False]
           recovered = results[0]['restore']
+          assert recovered['logFiles'] >= 2 and recovered['excludedUpdates'] == 2
           assert recovered['events'] == [True, False] and recovered['remaining'] == 1
           assert recovered['tables']['msaportal'] >= 27 and recovered['tables']['reservation'] >= 2
           assert results[0]['retention'] == {'removed': 2, 'keptDecisions': 2, 'lateDeliveries': 2, 'remaining': 3}
